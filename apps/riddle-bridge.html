@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Riddle Bridge</title>
+  <meta name="description" content="A grumpy troll guards the bridge. Answer his riddles to cross, plank by plank.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .scene { text-align: center; }
+    .bridge { display: flex; justify-content: center; align-items: flex-end; gap: 4px; margin: 10px 0; font-size: 1.6rem; }
+    .plank { width: 46px; height: 14px; border-radius: 4px; background: #8a5a32; position: relative; }
+    .plank.crossed { background: #c08a4a; }
+    .plank .me { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); font-size: 1.8rem; }
+    .troll { font-size: 3.4rem; line-height: 1; }
+    .speech { display: inline-block; max-width: 560px; background: var(--bg); border: 2px solid var(--line); border-radius: 16px; padding: 12px 16px; font-size: 1.15rem; font-weight: 700; margin: 6px 0; }
+    .lives { font-size: 1.3rem; letter-spacing: 3px; }
+    .center { justify-content: center; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🌉 Riddle Bridge</h1>
+    <p class="lead">A grumpy troll guards the bridge. Every riddle you answer gets you one plank closer to the other side. Miss three and you're back at the start!</p>
+
+    <section class="card scene">
+      <div class="row center"><span class="lives" id="lives"></span> <span class="hint" id="score"></span></div>
+      <div class="bridge" id="bridge"></div>
+      <div class="troll" aria-hidden="true">🧌</div>
+      <p class="speech" id="speech" role="status"></p>
+      <div class="row center" id="answerRow">
+        <input id="answer" maxlength="40" placeholder="Your answer" aria-label="Your answer" autocomplete="off">
+        <button class="btn" id="tryBtn">🗣️ Answer</button>
+        <button class="btn ghost small" id="hintBtn">💡 Hint</button>
+      </div>
+      <p id="feedback" class="hint" role="status"></p>
+      <button class="btn gold hidden" id="againBtn">🔁 Play again</button>
+    </section>
+    <p class="hint">Best: <span id="best"></span></p>
+  </main>
+
+  <footer>App Master Apps · classic riddles, told by a troll</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    // [riddle, answers that count, hint]
+    const RIDDLES = [
+      ["What has keys but can't open locks?", ["piano", "keyboard"], "It makes music."],
+      ["What has hands but can't clap?", ["clock", "watch"], "It tells the time."],
+      ["What gets wetter the more it dries?", ["towel"], "You use it after a bath."],
+      ["What has a neck but no head?", ["bottle"], "You can drink from it."],
+      ["What can you catch but not throw?", ["cold", "a cold"], "You might sneeze."],
+      ["What has to be broken before you can use it?", ["egg", "an egg"], "Chickens make them."],
+      ["What goes up but never comes down?", ["age", "your age"], "It changes on your birthday."],
+      ["What has one eye but can't see?", ["needle"], "It's used for sewing."],
+      ["What is full of holes but still holds water?", ["sponge"], "You wash dishes with it."],
+      ["What runs but never walks?", ["river", "water", "nose", "a river"], "Fish live in it."],
+      ["What has legs but doesn't walk?", ["table", "chair", "desk"], "You eat dinner at it."],
+      ["What can travel around the world while staying in a corner?", ["stamp", "a stamp"], "It goes on a letter."],
+      ["What has many teeth but can't bite?", ["comb"], "You use it on your hair."],
+      ["What gets bigger the more you take away from it?", ["hole", "a hole"], "You dig it."],
+      ["The more of this there is, the less you see. What is it?", ["darkness", "dark", "fog"], "It comes at night."],
+      ["What has a head and a tail but no body?", ["coin", "a coin"], "Flip it!"],
+      ["What belongs to you, but other people use it more than you?", ["name", "your name"], "People call you by it."],
+      ["What building has the most stories?", ["library", "a library"], "It's full of books."],
+      ["What has words but never speaks?", ["book", "a book"], "You read it."],
+      ["I'm tall when I'm young and short when I'm old. What am I?", ["candle", "a candle"], "It has a flame."],
+      ["What has a thumb and four fingers but isn't alive?", ["glove", "a glove", "mitten"], "You wear it in winter."],
+      ["What can fill a room but takes up no space?", ["light"], "Turn on the switch."],
+      ["What kind of band never plays music?", ["rubber band", "a rubber band", "rubberband"], "It's stretchy."],
+      ["What has a bottom at the top?", ["leg", "legs", "your legs"], "You stand on them."],
+      ["What month of the year has 28 days?", ["all", "all of them", "every month", "all months"], "Think about every month..."],
+      ["What can you hold in your left hand but not your right hand?", ["right elbow", "your right elbow", "right hand", "your right hand"], "It's part of your right arm."],
+      ["What is always in front of you but can't be seen?", ["future", "the future"], "Tomorrow is part of it."],
+      ["What has four wheels and flies?", ["garbage truck", "a garbage truck", "trash truck", "rubbish truck"], "The flies are bugs!"]
+    ];
+    const PLANKS = 7;
+    const TROLL_HAPPY = ["Hmph. Lucky guess.", "Grr... fine. Take a step.", "How did you know THAT?", "Correct. I hate that.", "Bah! Right again."];
+    const TROLL_WRONG = ["HA! Wrong!", "Nope! Try again, little one.", "Wrong! Troll is happy now.", "Ho ho! Not even close."];
+    let order = [], step = 0, lives = 3, current = null, wrongThisOne = 0;
+
+    function shuffle(list) { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+    function clean(text) { return String(text).toLowerCase().replace(/[^a-z ]/g, "").replace(/^(a|an|the) /, "").replace(/\s+/g, " ").trim(); }
+    function best() { try { return Number(localStorage.getItem("amRiddleBest")) || 0; } catch (e) { return 0; } }
+
+    function draw() {
+      const bridge = el("bridge");
+      bridge.textContent = "";
+      for (let i = 0; i < PLANKS; i++) {
+        const plank = document.createElement("div");
+        plank.className = "plank" + (i < step ? " crossed" : "");
+        if (i === Math.min(step, PLANKS - 1)) { const me = document.createElement("span"); me.className = "me"; me.textContent = step >= PLANKS ? "🎉" : "🧒"; plank.append(me); }
+        bridge.append(plank);
+      }
+      el("lives").textContent = "❤️".repeat(lives) + "🖤".repeat(3 - lives);
+      el("score").textContent = "Plank " + Math.min(step, PLANKS) + " of " + PLANKS;
+      el("best").textContent = best() ? best() + " riddles in a row" : "none yet";
+    }
+    function nextRiddle() {
+      if (!order.length) order = shuffle(RIDDLES);
+      current = order.pop();
+      wrongThisOne = 0;
+      el("speech").textContent = "🧌 \"" + current[0] + "\"";
+      el("answer").value = "";
+      el("answer").focus();
+    }
+    function start() {
+      step = 0; lives = 3; order = shuffle(RIDDLES);
+      el("againBtn").classList.add("hidden");
+      el("answerRow").classList.remove("hidden");
+      el("feedback").textContent = "";
+      el("feedback").className = "hint";
+      draw();
+      nextRiddle();
+    }
+    function finish(won) {
+      el("answerRow").classList.add("hidden");
+      el("againBtn").classList.remove("hidden");
+      if (step > best()) { try { localStorage.setItem("amRiddleBest", String(step)); } catch (e) { /* fine */ } }
+      el("speech").textContent = won ? "🧌 \"NOOO! You crossed my bridge! ...Fine. Come back tomorrow, I'll have harder ones.\"" : "🧌 \"HA HA! Back to the start you go!\"";
+      el("feedback").textContent = won ? "🏆 You crossed the bridge!" : "The answer was: " + current[1][0] + ".";
+      el("feedback").className = won ? "good" : "bad";
+      draw();
+    }
+    function tryAnswer() {
+      if (!current) return;
+      const said = clean(el("answer").value);
+      if (!said) return;
+      const right = current[1].some(function (a) { const ok = clean(a); return said === ok || said.includes(ok) && ok.length > 3; });
+      if (right) {
+        step++;
+        el("feedback").textContent = "✅ " + TROLL_HAPPY[Math.floor(Math.random() * TROLL_HAPPY.length)];
+        el("feedback").className = "good";
+        if (step >= PLANKS) { finish(true); return; }
+        draw();
+        nextRiddle();
+      } else {
+        lives--; wrongThisOne++;
+        el("feedback").textContent = "❌ " + TROLL_WRONG[Math.floor(Math.random() * TROLL_WRONG.length)] + (wrongThisOne === 1 && lives > 0 ? " (Stuck? Try 💡 Hint.)" : "");
+        el("feedback").className = "bad";
+        if (lives <= 0) { finish(false); return; }
+        draw();
+        el("answer").select();
+      }
+    }
+    el("tryBtn").addEventListener("click", tryAnswer);
+    el("answer").addEventListener("keydown", function (e) { if (e.key === "Enter") tryAnswer(); });
+    el("hintBtn").addEventListener("click", function () { if (current) { el("feedback").textContent = "💡 " + current[2]; el("feedback").className = "hint"; } });
+    el("againBtn").addEventListener("click", start);
+    start();
+  </script>
+</body>
+</html>
