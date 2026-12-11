@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Idea Jar</title>
+  <meta name="description" content="Shake the jar for a random video idea for The App Master, and save the ones you like.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .jar { font-size: 6rem; line-height: 1; cursor: pointer; background: none; border: 0; display: block; margin: 8px auto; }
+    .jar.shake { animation: shake 0.5s ease-in-out; }
+    @keyframes shake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
+    @media (prefers-reduced-motion: reduce) { .jar.shake { animation: none; } }
+    .idea { text-align: center; font-size: clamp(1.3rem, 4vw, 1.8rem); font-weight: 800; min-height: 3.2em; margin: 6px 0; }
+    .idea-kind { text-align: center; }
+    .saved { display: grid; gap: 6px; }
+    .saved-item { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+    .saved-item span { flex: 1; }
+    .saved-item.done span { text-decoration: line-through; opacity: 0.6; }
+    .center { justify-content: center; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🫙 Video Idea Jar</h1>
+    <p class="lead">Stuck on what to film next? Shake the jar. Keep the ideas you like, and tick them off when the video is up.</p>
+
+    <section class="card">
+      <div class="row center">
+        <label>Kind of video <select id="kind">
+          <option value="any">🎲 Any kind</option>
+          <option value="build">🔨 Build an app</option>
+          <option value="challenge">⏱️ Challenge</option>
+          <option value="upgrade">⬆️ Upgrade one of my apps</option>
+          <option value="learn">🎓 Teach something</option>
+          <option value="fun">🎉 Just for fun</option>
+        </select></label>
+      </div>
+      <button class="jar" id="jar" title="Shake the jar" aria-label="Shake the jar for an idea">🫙</button>
+      <p class="idea-kind hint" id="ideaKind"></p>
+      <p class="idea" id="idea" role="status">Tap the jar!</p>
+      <div class="row center">
+        <button class="btn" id="shakeBtn">🫙 Shake it</button>
+        <button class="btn gold" id="keepBtn" disabled>⭐ Keep this idea</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <strong>✏️ Add your own idea to the jar</strong>
+      <div class="row" style="margin-top: 8px;">
+        <input id="ownIdea" maxlength="120" style="flex: 1 1 260px;" placeholder="e.g. I build a game in 10 minutes">
+        <button class="btn ghost" id="addOwnBtn">➕ Put it in the jar</button>
+      </div>
+      <p id="ownNote" class="hint"></p>
+    </section>
+
+    <h2 class="section-title">⭐ Ideas I'm keeping</h2>
+    <div class="saved" id="saved"></div>
+    <p id="noSaved" class="hint">Nothing kept yet. Shake the jar and tap ⭐ Keep this idea.</p>
+  </main>
+
+  <footer>App Master Apps · your ideas are saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const pick = function (list) { return list[Math.floor(Math.random() * list.length)]; };
+
+    // Idea pieces: a video idea is a sentence made from parts that fit together, so there are hundreds of them.
+    const THINGS = ["a dice roller", "a pet game", "a quiz", "a drawing app", "a to-do list", "a music maker", "a maze game", "a weather app",
+                    "a joke machine", "a story maker", "a clicker game", "a calculator", "a memory card game", "a dragon pet", "a treasure map",
+                    "a stopwatch", "a name generator", "a soundboard", "a typing game", "a magic 8-ball"];
+    const IDEAS = {
+      build: [function () { return "I asked Claude to build " + pick(THINGS) + " from scratch"; },
+              function () { return "Building " + pick(THINGS) + " using ONLY what a beginner knows"; },
+              function () { return "Can Claude build " + pick(THINGS) + " that my friends actually use?"; },
+              function () { return "I built " + pick(THINGS) + " and then 3D printed something for it"; }],
+      challenge: [function () { return "Building " + pick(THINGS) + " in " + pick(["10 minutes", "5 minutes", "1 hour", "one prompt"]); },
+                  function () { return "I gave Claude " + pick(["only 3 tries", "one sentence", "a drawing on paper", "a list of rules"]) + " to make " + pick(THINGS); },
+                  function () { return "Me vs Claude: who builds " + pick(THINGS) + " faster?"; },
+                  function () { return "My friend picks the app, I have " + pick(["10", "20", "30"]) + " minutes to build it"; }],
+      upgrade: [function () { return "Adding " + pick(["sound effects", "a dark mode", "a secret level", "a boss fight", "a leaderboard", "a pet", "3D", "a new tab"]) + " to " + pick(["Dragon Table", "Print Forge", "one of my apps"]); },
+                function () { return "Fixing the bugs my viewers found in " + pick(["Dragon Table", "Print Forge", "my apps"]); },
+                function () { return "My app, one year later: what changed?"; },
+                function () { return "Turning a viewer's idea into a real feature"; }],
+      learn: [function () { return "How " + pick(["a button", "saving data", "a timer", "random numbers", "colors", "a game loop", "sound"]) + " works in an app, explained in 5 minutes"; },
+              function () { return pick(["3", "5", "7"]) + " things I wish I knew before I started making apps"; },
+              function () { return "How I talk to Claude to get the app I actually want"; },
+              function () { return "From idea to a link my friends can open: the whole journey"; }],
+      fun: [function () { return "I let " + pick(["my viewers", "a dice roll", "my pet", "my little brother", "the comments"]) + " decide what app I build"; },
+            function () { return "Rating every app I ever made from worst to best"; },
+            function () { return "I made an app for " + pick(["my teacher", "my dog", "my family", "game night", "my grandma"]); },
+            function () { return "Playing my own game until I win (this could take a while)"; }]
+    };
+    const KIND_NAMES = { build: "🔨 Build an app", challenge: "⏱️ Challenge", upgrade: "⬆️ Upgrade one of my apps", learn: "🎓 Teach something", fun: "🎉 Just for fun", own: "✏️ Your own idea" };
+
+    function load(key) { try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+    function store(key, list) { try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* this visit only */ } }
+
+    let current = null;
+    function shake() {
+      const want = el("kind").value;
+      const own = load("amIdeaJarOwn");
+      let kind = want === "any" ? pick(Object.keys(IDEAS).concat(own.length ? ["own", "own"] : [])) : want;
+      const text = kind === "own" ? pick(own) : pick(IDEAS[kind])();
+      current = { text: text, kind: kind };
+      el("idea").textContent = "💡 " + text;
+      el("ideaKind").textContent = KIND_NAMES[kind];
+      el("keepBtn").disabled = false;
+      el("keepBtn").textContent = "⭐ Keep this idea";
+      el("jar").classList.remove("shake");
+      void el("jar").offsetWidth;   // restart the shake animation
+      el("jar").classList.add("shake");
+    }
+    function drawSaved() {
+      const box = el("saved");
+      box.textContent = "";
+      const list = load("amIdeaJarKept");
+      el("noSaved").classList.toggle("hidden", list.length > 0);
+      list.forEach(function (item, i) {
+        const row = document.createElement("label");
+        row.className = "saved-item" + (item.done ? " done" : "");
+        const tick = document.createElement("input");
+        tick.type = "checkbox"; tick.checked = !!item.done; tick.title = "The video is up!";
+        tick.addEventListener("change", function () { const all = load("amIdeaJarKept"); all[i].done = tick.checked; store("amIdeaJarKept", all); drawSaved(); });
+        const text = document.createElement("span");
+        text.textContent = item.text;
+        const remove = document.createElement("button");
+        remove.className = "btn ghost small"; remove.textContent = "🗑"; remove.title = "Remove";
+        remove.addEventListener("click", function (e) { e.preventDefault(); const all = load("amIdeaJarKept"); all.splice(i, 1); store("amIdeaJarKept", all); drawSaved(); });
+        row.append(tick, text, remove);
+        box.append(row);
+      });
+    }
+
+    el("jar").addEventListener("click", shake);
+    el("shakeBtn").addEventListener("click", shake);
+    el("keepBtn").addEventListener("click", function () {
+      if (!current) return;
+      const list = load("amIdeaJarKept");
+      if (!list.some(function (i) { return i.text === current.text; })) { list.unshift({ text: current.text, done: false }); store("amIdeaJarKept", list.slice(0, 100)); }
+      el("keepBtn").textContent = "✅ Kept!";
+      el("keepBtn").disabled = true;
+      drawSaved();
+    });
+    el("addOwnBtn").addEventListener("click", function () {
+      const text = el("ownIdea").value.trim().slice(0, 120);
+      if (!text) return;
+      const own = load("amIdeaJarOwn");
+      own.push(text);
+      store("amIdeaJarOwn", own.slice(-100));
+      el("ownIdea").value = "";
+      el("ownNote").textContent = "✅ It's in the jar (" + own.length + " of your own ideas). It can come out when you shake \"Any kind\".";
+    });
+    drawSaved();
+  </script>
+</body>
+</html>
