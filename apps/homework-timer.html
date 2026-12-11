@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Homework Timer</title>
+  <meta name="description" content="Focus for 20 minutes, then take a 5-minute break, and earn a star for every focus round.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .timer-card { text-align: center; }
+    .ring { width: min(280px, 70vw); height: min(280px, 70vw); margin: 8px auto; display: block; }
+    .ring-time { font-size: clamp(2.6rem, 10vw, 3.8rem); font-weight: 900; font-variant-numeric: tabular-nums; }
+    .mode { font-weight: 800; font-size: 1.2rem; }
+    .stars { font-size: 1.6rem; letter-spacing: 2px; min-height: 2rem; }
+    .row.center { justify-content: center; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>⏲️ Homework Timer</h1>
+    <p class="lead">Focus until the timer rings, then take a real break. Every focus round you finish earns a ⭐.</p>
+
+    <section class="card timer-card">
+      <label class="hint">What are you working on? <input id="task" maxlength="50" placeholder="e.g. math page 42"></label>
+      <p id="mode" class="mode">📚 Focus time</p>
+      <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="10"/>
+        <circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="var(--purple)" stroke-width="10" stroke-linecap="round"
+                stroke-dasharray="326.7" stroke-dashoffset="0" transform="rotate(-90 60 60)"/>
+      </svg>
+      <div id="time" class="ring-time" role="timer">20:00</div>
+      <div class="row center" style="margin-top: 10px;">
+        <button class="btn" id="startBtn">▶ Start</button>
+        <button class="btn ghost" id="resetBtn">↺ Reset</button>
+        <button class="btn ghost" id="skipBtn">⏭ Skip to the next part</button>
+      </div>
+      <div class="row center" style="margin-top: 10px;">
+        <label class="hint">Focus <select id="focusMin"><option>10</option><option>15</option><option selected>20</option><option>25</option><option>30</option></select> min</label>
+        <label class="hint">Break <select id="breakMin"><option>3</option><option selected>5</option><option>10</option></select> min</label>
+        <label class="hint"><input type="checkbox" id="soundOn" checked> 🔔 Chime</label>
+      </div>
+    </section>
+
+    <section class="card">
+      <strong>Today</strong>
+      <p id="stars" class="stars" aria-label="Stars earned today"></p>
+      <p id="today" class="hint"></p>
+      <p id="reward" class="good" role="status"></p>
+    </section>
+  </main>
+
+  <footer>App Master Apps · your stars are saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const REWARDS = ["Great focus! Stretch and grab some water. 💧", "Brain power +10! 🧠", "You're on a roll! 🎉", "Quest complete: +1 star! ⭐",
+                     "Amazing work. Your future self says thanks. 🙌", "Level up! Take a little dance break. 💃", "That's how it's done! 🏆"];
+    let mode = "focus";          // "focus" or "break"
+    let endsAt = 0;              // when the current part ends (ms); 0 = paused
+    let leftMs = 20 * 60000;     // time left while paused
+    let tick = 0;
+
+    function partMs() { return Number(el(mode === "focus" ? "focusMin" : "breakMin").value) * 60000; }
+    function todayKey() { const d = new Date(); return "amHomework-" + d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+    function loadToday() { try { return JSON.parse(localStorage.getItem(todayKey()) || "null") || { stars: 0, minutes: 0, tasks: [] }; } catch (e) { return { stars: 0, minutes: 0, tasks: [] }; } }
+    function saveToday(t) { try { localStorage.setItem(todayKey(), JSON.stringify(t)); } catch (e) { /* this visit only */ } }
+
+    function chime(notes) {
+      if (!el("soundOn").checked) return;
+      try {
+        const a = new (window.AudioContext || window.webkitAudioContext)();
+        notes.forEach(function (f, i) {
+          const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * 0.22;
+          o.type = "sine"; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+          o.connect(g).connect(a.destination); o.start(t); o.stop(t + 1);
+        });
+      } catch (e) { /* no sound on this device */ }
+    }
+
+    function show() {
+      const ms = endsAt ? Math.max(0, endsAt - Date.now()) : leftMs;
+      const s = Math.ceil(ms / 1000);
+      const text = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      el("time").textContent = text;
+      el("arc").style.strokeDashoffset = String(326.7 * (1 - ms / partMs()));
+      el("arc").style.stroke = mode === "focus" ? "var(--purple)" : "var(--teal)";
+      el("mode").textContent = mode === "focus" ? "📚 Focus time" : "☕ Break time";
+      document.title = (endsAt ? text + " · " : "") + (mode === "focus" ? "Focus" : "Break") + " · Homework Timer";
+      el("startBtn").textContent = endsAt ? "⏸ Pause" : "▶ " + (leftMs < partMs() ? "Keep going" : "Start");
+      const t = loadToday();
+      el("stars").textContent = t.stars ? "⭐".repeat(Math.min(t.stars, 30)) : "No stars yet today. Start a focus round!";
+      el("today").textContent = t.minutes + " minutes of focus today" + (t.tasks.length ? " · worked on: " + t.tasks.slice(-5).join(", ") : "");
+    }
+    function finishPart() {
+      clearInterval(tick); tick = 0; endsAt = 0;
+      if (mode === "focus") {
+        const t = loadToday();
+        t.stars++; t.minutes += Number(el("focusMin").value);
+        const task = el("task").value.trim().slice(0, 50);
+        if (task && !t.tasks.includes(task)) t.tasks.push(task);
+        saveToday(t);
+        el("reward").textContent = REWARDS[Math.floor(Math.random() * REWARDS.length)];
+        chime([523, 659, 784, 1047]);
+        mode = "break";
+      } else {
+        el("reward").textContent = "Break's over: ready for another round? 💪";
+        chime([784, 523]);
+        mode = "focus";
+      }
+      leftMs = partMs();
+      show();
+    }
+    function run() {
+      endsAt = Date.now() + leftMs;   // uses the clock, so it stays right even if the tab is in the background
+      clearInterval(tick);
+      tick = setInterval(function () { if (Date.now() >= endsAt) finishPart(); else show(); }, 250);
+      show();
+    }
+    el("startBtn").addEventListener("click", function () {
+      if (endsAt) { leftMs = Math.max(0, endsAt - Date.now()); endsAt = 0; clearInterval(tick); show(); }
+      else { el("reward").textContent = ""; run(); }
+    });
+    el("resetBtn").addEventListener("click", function () { clearInterval(tick); endsAt = 0; leftMs = partMs(); show(); });
+    el("skipBtn").addEventListener("click", function () { clearInterval(tick); endsAt = 0; mode = mode === "focus" ? "break" : "focus"; leftMs = partMs(); el("reward").textContent = ""; show(); });
+    for (const id of ["focusMin", "breakMin"]) el(id).addEventListener("change", function () { if (!endsAt) { leftMs = partMs(); show(); } });
+    show();
+  </script>
+</body>
+</html>

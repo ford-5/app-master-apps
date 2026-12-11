@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Master Apps</title>
+  <meta name="description" content="All of The App Master's little apps in one place: games, helpers, makers and tools, built one at a time.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="App Master Apps">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <img src="icons/icon.svg" alt="">
+    <a class="brand" href="index.html">App Master <span>Apps</span></a>
+  </header>
+
+  <main>
+    <h1>👑 App Master Apps</h1>
+    <p class="lead">All my little apps in one place. The ones with a green <strong>Open</strong> are ready to use; the rest are coming, one at a time.</p>
+    <p id="count" class="hint"></p>
+    <div id="hub"></div>
+  </main>
+
+  <footer>Made by The App Master, with Claude · Everything runs in your browser, nothing is uploaded.</footer>
+
+  <script>
+    // Every app idea, in the same order and with the same numbers as "New App IDEAS.md".
+    // [number, emoji, name, what it does, page (when it's built)]
+    const APP_SECTIONS = [
+      ["🐉 Apps for games and 3D printing", [
+        [1, "🎲", "Dice Lab", "Design your own dice and roll them in 3D"],
+        [2, "🗺️", "World Builder", "Draw a fantasy world map for your adventures"],
+        [3, "👹", "Monster Maker", "Build a monster from parts, with fair stats"],
+        [4, "🎨", "Character Art Studio", "Dress up a hero picture for cards and tokens"],
+        [5, "🎵", "Music Box", "Make your own tunes for battles and taverns"],
+        [6, "📜", "Quest Board", "Chores and homework become quests with gold and XP"],
+        [7, "🖨️", "Print Tracker", "Photos and notes about everything you've printed"],
+        [8, "🧵", "Filament Calculator", "How much plastic is left on a spool"],
+        [9, "🖌️", "Paint Planner", "Plan colors for your minis from your own paints"],
+        [10, "🏰", "Terrain Forge", "Printable walls, doors, trees and bridges on a grid"]
+      ]],
+      ["📺 Apps for my YouTube channel", [
+        [11, "🖼️", "Thumbnail Maker", "Big text, the crown logo and bright colors"],
+        [12, "🫙", "Video Idea Jar", "A random video idea at a tap"],
+        [13, "📝", "Script Helper", "Plan a video in 5 boxes, with timers"],
+        [14, "📈", "Subscriber Goal Tracker", "A dragon that grows toward your goal"],
+        [15, "📜", "Teleprompter", "Your script scrolls while you record"]
+      ]],
+      ["🎮 Games", [
+        [16, "🏃", "Dungeon Dash", "Run through rooms and dodge traps"],
+        [17, "🃏", "Monster Cards", "A card-battle game with monsters"],
+        [18, "🌉", "Riddle Bridge", "Answer the troll's riddles to cross"],
+        [19, "🧗", "Tower Parkour 2", "Parkour with levels you design"],
+        [20, "🐲", "Pet Dragon", "Raise a baby dragon over weeks"]
+      ]],
+      ["🏠 Handy everyday apps", [
+        [21, "⏲️", "Homework Timer", "20 minutes of focus, then a 5-minute break", "apps/homework-timer.html"],
+        [22, "🐷", "Allowance Tracker", "Saved, spent, and saving for"],
+        [23, "🍳", "Recipe Box", "Recipes with pictures, scaled for more people"],
+        [24, "🎂", "Birthday Reminder", "Never forget a birthday (with gift ideas)"],
+        [25, "🐶", "Pet Care Chart", "Feeding, walks and vet visits"]
+      ]],
+      ["🛠️ Making and building", [
+        [26, "🧱", "Block Builder", "Snap blocks together in 3D"],
+        [27, "📄", "Paper Craft Maker", "Fold-and-glue paper models"],
+        [28, "👾", "Pixel Art Studio", "Pixel art that becomes a magnet or keychain"],
+        [29, "🤖", "Robot Planner", "Parts, wires and code steps for a gadget"],
+        [30, "🧰", "App Maker for Kids", "Answer questions and it builds a tiny app"]
+      ]],
+      ["✨ More ideas", [
+        [31, "🏪", "Hero Market", "List your heroes for hire"],
+        [32, "💰", "Gold Splitter", "Split a price fairly, and remember who still owes", "apps/gold-splitter.html"],
+        [33, "🧹", "Chore Quest Party", "Chores earn gold that hires treats"],
+        [34, "💬", "Comic Maker", "A game night becomes a 4-panel comic"],
+        [35, "🏷️", "Name Forge", "Names for heroes, towns, dragons, shops and pets", "apps/name-forge.html"],
+        [36, "♟️", "Board Game Night Planner", "Game, guests, snacks and a score sheet"],
+        [37, "🎲", "Story Dice Studio", "Roll picture dice and tell a story"],
+        [38, "✅", "YouTube Upload Checklist", "Title, thumbnail, tags, and \"did you say subscribe?\""]
+      ]],
+      ["🔗 Apps that join my game app and my 3D printing app", [
+        [39, "🧩", "Map to Tiles", "Which dungeon tiles to print for your battle map"],
+        [40, "📦", "Game Night Print Kit", "Everything to print for one adventure"],
+        [41, "🗃️", "Box & Insert Maker", "A box with a slot for every dice, card and mini"],
+        [42, "📺", "Table Screen", "Whose turn it is, on a tablet in the middle of the table"],
+        [43, "📜", "Prop Maker", "Wanted posters, old maps and sealed letters"],
+        [44, "🏅", "Medal Forge", "Your badges become printable medals"],
+        [45, "🔊", "Sound Board", "Thunder, roars and creaky doors at a tap", "apps/sound-board.html"],
+        [46, "🖌️", "Mini Painter", "Paint a mini on screen before you print it"]
+      ]],
+      ["💻 My coding app", [
+        [47, "🧑‍💻", "Code Kit", "Everything for coding, plus ready-made code to copy"]
+      ]]
+    ];
+
+    const hub = document.getElementById("hub");
+    let ready = 0, total = 0;
+    // ✅ the apps that are ready go first, so they're easy to find
+    const readyApps = [];
+    for (const [, apps] of APP_SECTIONS) for (const app of apps) if (app[4]) readyApps.push(app);
+    APP_SECTIONS.unshift(["✅ Ready now", readyApps]);
+    for (const [title, apps] of APP_SECTIONS) {
+      const head = document.createElement("h2");
+      head.className = "section-title";
+      head.textContent = title;
+      const grid = document.createElement("div");
+      grid.className = "tiles";
+      for (const [num, emoji, name, about, page] of apps) {
+        if (title !== "✅ Ready now") { total++; if (page) ready++; }
+        const tile = document.createElement(page ? "a" : "div");
+        tile.className = "tile" + (page ? "" : " soon");
+        if (page) tile.href = page;
+        const icon = document.createElement("span");
+        icon.className = "emoji";
+        icon.textContent = emoji;
+        const label = document.createElement("strong");
+        label.textContent = "#" + num + " " + name;
+        const text = document.createElement("span");
+        text.className = "about";
+        text.textContent = about;
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = page ? "▶ Open" : "Coming soon";
+        tile.append(icon, label, text, badge);
+        grid.append(tile);
+      }
+      hub.append(head, grid);
+    }
+    document.getElementById("count").textContent = "✅ " + ready + " of " + total + " apps are ready.";
+  </script>
+</body>
+</html>
