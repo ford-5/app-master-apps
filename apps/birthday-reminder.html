@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Birthday Reminder</title>
+  <meta name="description" content="Never forget a friend's birthday: see who's next, how many days to go, and your gift ideas.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .next { text-align: center; }
+    .people { display: grid; gap: 8px; }
+    .person { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+    .person.today { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 40%, transparent); }
+    .person .cake { font-size: 1.8rem; grid-row: span 2; }
+    .person .days { font-weight: 800; text-align: right; }
+    .person .gift { grid-column: 2 / 4; }
+    .person .gift input { width: 100%; }
+    .tools { display: flex; gap: 6px; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🎂 Birthday Reminder</h1>
+    <p class="lead">Add your friends' and family's birthdays. The next one is always at the top, with how many days to go and your gift ideas.</p>
+
+    <section class="card next" id="nextCard">
+      <p class="hint">Next birthday</p>
+      <p id="nextName" class="big-number" style="font-size: clamp(1.8rem, 6vw, 2.8rem);">–</p>
+      <p id="nextWhen" class="good"></p>
+    </section>
+
+    <section class="card">
+      <strong>➕ Add a birthday</strong>
+      <div class="row" style="margin-top: 8px;">
+        <input id="name" maxlength="30" placeholder="Name" aria-label="Name">
+        <input id="date" type="date" aria-label="Birthday">
+        <label class="hint"><input type="checkbox" id="noYear"> I don't know the year</label>
+        <button class="btn" id="addBtn">🎂 Add</button>
+      </div>
+      <p id="note" class="hint" role="status"></p>
+    </section>
+
+    <section>
+      <h2 class="section-title">📅 Coming up</h2>
+      <div class="people" id="people"></div>
+      <p id="empty" class="hint">No birthdays yet.</p>
+      <p class="hint">📅 Add to calendar downloads a small file your calendar app opens, so it reminds you every year.</p>
+    </section>
+  </main>
+
+  <footer>App Master Apps · saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    function load() { try { const v = JSON.parse(localStorage.getItem("amBirthdays") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+    function save(list) { try { localStorage.setItem("amBirthdays", JSON.stringify(list.slice(0, 300))); } catch (e) { /* this visit only */ } }
+
+    // How many days until the next birthday (0 = today). Feb 29 birthdays are on Feb 28 in other years.
+    function daysUntil(p) {
+      const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const nextIn = function (year) {
+        let day = p.day;
+        if (p.month === 1 && p.day === 29 && !(year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0))) day = 28;
+        return new Date(year, p.month, day);
+      };
+      let next = nextIn(today.getFullYear());
+      if (next < today) next = nextIn(today.getFullYear() + 1);
+      return { days: Math.round((next - today) / 86400000), date: next };
+    }
+    function turning(p, next) { return p.year ? next.getFullYear() - p.year : null; }
+
+    function calendarFile(p) {
+      const pad = function (n) { return String(n).padStart(2, "0"); };
+      const start = (p.year || 2000) + pad(p.month + 1) + pad(p.day);
+      const text = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//App Master Apps//Birthday Reminder//EN", "BEGIN:VEVENT",
+        "UID:" + Date.now() + "-" + Math.random().toString(36).slice(2) + "@app-master-apps",
+        "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
+        "DTSTART;VALUE=DATE:" + start, "RRULE:FREQ=YEARLY", "SUMMARY:🎂 " + p.name.replace(/[,;\\]/g, " ") + "'s birthday",
+        "BEGIN:VALARM", "TRIGGER:-P1D", "ACTION:DISPLAY", "DESCRIPTION:Birthday tomorrow!", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([text], { type: "text/calendar" }));
+      link.download = p.name.replace(/[^a-z0-9]+/gi, "-") + "-birthday.ics";
+      document.body.append(link); link.click(); link.remove();
+    }
+
+    function draw() {
+      const list = load().map(function (p, i) { const n = daysUntil(p); return Object.assign({ index: i, days: n.days, next: n.date }, p); })
+                         .sort(function (a, b) { return a.days - b.days; });
+      const box = el("people");
+      box.textContent = "";
+      el("empty").classList.toggle("hidden", list.length > 0);
+      if (list.length) {
+        const first = list[0], age = turning(first, first.next);
+        el("nextName").textContent = (first.days === 0 ? "🎉 " : "🎂 ") + first.name;
+        el("nextWhen").textContent = (first.days === 0 ? "TODAY! Say happy birthday!" : first.days === 1 ? "Tomorrow!" : "In " + first.days + " days") +
+          " · " + MONTHS[first.month] + " " + first.day + (age ? " · turning " + age : "");
+      } else { el("nextName").textContent = "–"; el("nextWhen").textContent = ""; }
+      for (const p of list) {
+        const row = document.createElement("div");
+        row.className = "person" + (p.days === 0 ? " today" : "");
+        const cake = document.createElement("span"); cake.className = "cake"; cake.textContent = p.days === 0 ? "🎉" : "🎂";
+        const who = document.createElement("div");
+        const name = document.createElement("strong"); name.textContent = p.name;
+        const when = document.createElement("div"); when.className = "hint";
+        const age = turning(p, p.next);
+        when.textContent = MONTHS[p.month] + " " + p.day + (age ? " · turning " + age : "");
+        who.append(name, when);
+        const days = document.createElement("div");
+        days.className = "days";
+        days.textContent = p.days === 0 ? "Today!" : p.days === 1 ? "Tomorrow" : p.days + " days";
+        const gift = document.createElement("label");
+        gift.className = "gift";
+        const giftBox = document.createElement("input");
+        giftBox.maxLength = 80; giftBox.placeholder = "🎁 Gift ideas…"; giftBox.value = p.gift || "";
+        giftBox.setAttribute("aria-label", "Gift ideas for " + p.name);
+        giftBox.addEventListener("change", function () { const all = load(); all[p.index].gift = giftBox.value.slice(0, 80); save(all); });
+        gift.append(giftBox);
+        const tools = document.createElement("div");
+        tools.className = "tools gift";
+        const cal = document.createElement("button"); cal.className = "btn ghost small"; cal.textContent = "📅 Add to calendar";
+        cal.addEventListener("click", function () { calendarFile(p); });
+        const remove = document.createElement("button"); remove.className = "btn ghost small"; remove.textContent = "🗑";
+        remove.addEventListener("click", function () { if (!confirm("Remove " + p.name + "'s birthday?")) return; const all = load(); all.splice(p.index, 1); save(all); draw(); });
+        tools.append(cal, remove);
+        row.append(cake, who, days, gift, tools);
+        box.append(row);
+      }
+    }
+    el("addBtn").addEventListener("click", function () {
+      const name = el("name").value.trim().slice(0, 30), value = el("date").value;
+      if (!name || !value) { el("note").textContent = "Type a name and pick the birthday."; return; }
+      const [y, m, d] = value.split("-").map(Number);
+      const all = load();
+      all.push({ name: name, month: m - 1, day: d, year: el("noYear").checked ? null : y, gift: "" });
+      save(all);
+      el("name").value = ""; el("date").value = ""; el("note").textContent = "🎂 Added " + name + ".";
+      draw();
+    });
+    draw();
+  </script>
+</body>
+</html>
