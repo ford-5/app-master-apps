@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Allowance Tracker</title>
+  <meta name="description" content="Track the money you save and spend, and what you're saving up for.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .balance { text-align: center; }
+    .goal { padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; margin: 8px 0; background: var(--card); }
+    .goal-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .goal-head strong { flex: 1 1 160px; }
+    .bar { height: 16px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 6px; }
+    .bar div { height: 100%; background: linear-gradient(90deg, var(--teal), var(--gold)); }
+    .log { display: grid; gap: 4px; }
+    .log div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+    .plus { color: var(--teal); font-weight: 700; }
+    .minus { color: var(--pink); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🐷 Allowance Tracker</h1>
+    <p class="lead">Put money in when you get it, take it out when you spend it, and watch your savings goals fill up.</p>
+
+    <section class="card balance">
+      <p class="hint">In my piggy bank</p>
+      <p id="balance" class="big-number">$0.00</p>
+      <div class="row" style="justify-content: center; margin-top: 10px;">
+        <input id="amount" type="number" min="0" step="0.01" placeholder="Amount" style="width: 110px;" aria-label="Amount">
+        <input id="what" maxlength="40" placeholder="What for? (allowance, gift, toy…)" aria-label="What for">
+        <button class="btn" id="inBtn">➕ Money in</button>
+        <button class="btn ghost" id="outBtn">➖ Spent it</button>
+      </div>
+      <p id="note" class="hint" role="status"></p>
+    </section>
+
+    <section class="card">
+      <strong>🎯 Saving up for</strong>
+      <div id="goals"></div>
+      <div class="row" style="margin-top: 8px;">
+        <input id="goalName" maxlength="40" placeholder="e.g. a new game" aria-label="Goal name">
+        <input id="goalCost" type="number" min="0.01" step="0.01" placeholder="Costs" style="width: 100px;" aria-label="Goal cost">
+        <button class="btn ghost" id="goalBtn">➕ Add a goal</button>
+      </div>
+      <p class="hint">Your goals fill up from your piggy bank, one after the other, starting at the top.</p>
+    </section>
+
+    <section class="card">
+      <strong>📒 History</strong>
+      <div id="log" class="log"></div>
+      <p id="noLog" class="hint">Nothing yet.</p>
+    </section>
+  </main>
+
+  <footer>App Master Apps · saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    // Money is kept in cents (whole numbers), so 0.1 + 0.2 never turns into 0.30000000004.
+    function load() {
+      try { const v = JSON.parse(localStorage.getItem("amAllowance") || "null"); if (v && Array.isArray(v.log) && Array.isArray(v.goals)) return v; } catch (e) { /* new */ }
+      return { cents: 0, log: [], goals: [] };
+    }
+    function save(s) { try { localStorage.setItem("amAllowance", JSON.stringify(s)); } catch (e) { /* this visit only */ } }
+    function money(cents) { return (cents < 0 ? "-$" : "$") + (Math.abs(cents) / 100).toFixed(2); }
+
+    function move(sign) {
+      const cents = Math.round(Number(el("amount").value) * 100);
+      if (!(cents > 0)) { el("note").textContent = "Type an amount first."; return; }
+      const s = load();
+      if (sign < 0 && cents > s.cents) { el("note").textContent = "😬 That's more than you have (" + money(s.cents) + ")."; return; }
+      s.cents += sign * cents;
+      s.log.unshift({ when: new Date().toLocaleDateString(), what: el("what").value.trim().slice(0, 40) || (sign > 0 ? "Money in" : "Spent"), cents: sign * cents });
+      s.log = s.log.slice(0, 200);
+      save(s);
+      el("amount").value = ""; el("what").value = "";
+      el("note").textContent = sign > 0 ? "🐷 Oink! " + money(cents) + " saved." : "🛍️ " + money(cents) + " spent.";
+      draw();
+    }
+    function draw() {
+      const s = load();
+      el("balance").textContent = money(s.cents);
+      // goals fill up in order from the balance
+      let left = s.cents;
+      const box = el("goals");
+      box.textContent = "";
+      s.goals.forEach(function (g, i) {
+        const got = Math.max(0, Math.min(g.cents, left));
+        left -= got;
+        const card = document.createElement("div");
+        card.className = "goal";
+        const head = document.createElement("div");
+        head.className = "goal-head";
+        const name = document.createElement("strong");
+        name.textContent = (got >= g.cents ? "✅ " : "🎯 ") + g.name;
+        const info = document.createElement("span");
+        info.className = "hint";
+        info.textContent = got >= g.cents ? "You can buy it! (" + money(g.cents) + ")" : money(got) + " of " + money(g.cents) + " · " + money(g.cents - got) + " to go";
+        const remove = document.createElement("button");
+        remove.className = "btn ghost small"; remove.textContent = "🗑";
+        remove.addEventListener("click", function () { const all = load(); all.goals.splice(i, 1); save(all); draw(); });
+        head.append(name, info, remove);
+        const bar = document.createElement("div");
+        bar.className = "bar";
+        const fill = document.createElement("div");
+        fill.style.width = (got / g.cents * 100).toFixed(1) + "%";
+        bar.append(fill);
+        card.append(head, bar);
+        box.append(card);
+      });
+      const log = el("log");
+      log.textContent = "";
+      el("noLog").classList.toggle("hidden", s.log.length > 0);
+      for (const item of s.log.slice(0, 30)) {
+        const row = document.createElement("div");
+        const what = document.createElement("span"); what.textContent = item.when + " · " + item.what;
+        const amount = document.createElement("span"); amount.className = item.cents > 0 ? "plus" : "minus"; amount.textContent = (item.cents > 0 ? "+" : "") + money(item.cents);
+        row.append(what, amount);
+        log.append(row);
+      }
+    }
+    el("inBtn").addEventListener("click", function () { move(1); });
+    el("outBtn").addEventListener("click", function () { move(-1); });
+    el("goalBtn").addEventListener("click", function () {
+      const name = el("goalName").value.trim().slice(0, 40), cents = Math.round(Number(el("goalCost").value) * 100);
+      if (!name || !(cents > 0)) return;
+      const s = load();
+      s.goals.push({ name: name, cents: cents });
+      save(s);
+      el("goalName").value = ""; el("goalCost").value = "";
+      draw();
+    });
+    draw();
+  </script>
+</body>
+</html>
