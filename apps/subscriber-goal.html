@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Subscriber Goal Tracker</title>
+  <meta name="description" content="A baby dragon that grows as your channel gets closer to its next subscriber goal.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .stage { text-align: center; padding: 10px 0; }
+    .dragon { display: inline-block; line-height: 1; transition: font-size 0.6s; }
+    .stage-name { font-weight: 800; font-size: 1.2rem; }
+    .bar { height: 28px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 10px 0 4px; }
+    .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--purple), var(--pink), var(--gold)); transition: width 0.6s; }
+    .numbers { display: flex; justify-content: space-between; color: var(--soft); font-size: 0.9rem; }
+    .history { display: grid; gap: 4px; }
+    .history div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; }
+    .party { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .party span { position: absolute; top: -40px; font-size: 1.8rem; animation: fall 2.4s linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .party { display: none; } .dragon, .bar > div { transition: none; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>📈 Subscriber Goal Tracker</h1>
+    <p class="lead">Type how many subscribers you have. Your dragon grows as you get closer to the goal, and hatches into a new stage every time you reach one.</p>
+
+    <section class="card stage">
+      <div id="dragon" class="dragon">🥚</div>
+      <p id="stageName" class="stage-name"></p>
+      <div class="bar"><div id="fill"></div></div>
+      <div class="numbers"><span id="fromNum"></span><span id="pct"></span><span id="goalNum"></span></div>
+      <p id="toGo" class="good"></p>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <label>Subscribers now <input id="subs" type="number" min="0" step="1" style="width: 120px;"></label>
+        <label>Goal <input id="goal" type="number" min="1" step="1" style="width: 120px;"></label>
+        <button class="btn" id="saveBtn">💾 Update</button>
+        <button class="btn ghost small" id="nextGoalBtn" title="Pick the next goal for me">🎯 Suggest the next goal</button>
+      </div>
+      <p class="hint">Find your number in YouTube Studio. It's saved only in this browser.</p>
+    </section>
+
+    <section class="card">
+      <strong>📒 Your growth</strong>
+      <div id="history" class="history"></div>
+      <p id="noHistory" class="hint">Each update you save shows up here.</p>
+    </section>
+  </main>
+  <div class="party" id="party" aria-hidden="true"></div>
+
+  <footer>App Master Apps · saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    // The dragon's stages, from egg to legend. Each goal reached = one stage up.
+    const STAGES = [["🥚", "A dragon egg"], ["🐣", "Just hatched!"], ["🦎", "Baby dragon"], ["🐲", "Young dragon"], ["🐉", "Grown dragon"],
+                    ["🔥🐉", "Fire dragon"], ["👑🐉", "Dragon King"], ["🌟🐉🌟", "Legendary dragon"]];
+    const NICE_GOALS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000];
+
+    function load() {
+      try { const v = JSON.parse(localStorage.getItem("amSubGoal") || "null"); if (v && typeof v === "object") return v; } catch (e) { /* new */ }
+      return { subs: 0, goal: 10, reached: 0, history: [] };
+    }
+    function save(state) { try { localStorage.setItem("amSubGoal", JSON.stringify(state)); } catch (e) { /* this visit only */ } }
+    function nextGoal(subs) { return NICE_GOALS.find(function (g) { return g > subs; }) || Math.ceil((subs + 1) / 1000000) * 1000000; }
+    function fmt(n) { return Number(n).toLocaleString(); }
+
+    function draw() {
+      const s = load();
+      const goal = Math.max(1, s.goal), subs = Math.max(0, s.subs);
+      const start = NICE_GOALS.filter(function (g) { return g < goal; }).pop() || 0;   // the goal before this one
+      const part = Math.min(1, Math.max(0, (subs - start) / (goal - start)));
+      const stage = STAGES[Math.min(s.reached, STAGES.length - 1)];
+      el("dragon").textContent = stage[0];
+      el("dragon").style.fontSize = (4 + part * 3) + "rem";   // the dragon grows as you get closer
+      el("stageName").textContent = stage[1] + " · goal " + fmt(goal);
+      el("fill").style.width = (part * 100).toFixed(1) + "%";
+      el("fromNum").textContent = fmt(start);
+      el("goalNum").textContent = fmt(goal);
+      el("pct").textContent = Math.floor(part * 100) + "%";
+      el("toGo").textContent = subs >= goal ? "🎉 Goal reached! Pick your next one." : fmt(goal - subs) + " more to go. You've got this!";
+      el("subs").value = subs;
+      el("goal").value = goal;
+      const box = el("history");
+      box.textContent = "";
+      el("noHistory").classList.toggle("hidden", s.history.length > 0);
+      for (const h of s.history.slice(0, 12)) {
+        const row = document.createElement("div");
+        const when = document.createElement("span"); when.textContent = h.when;
+        const n = document.createElement("strong"); n.textContent = fmt(h.subs) + (h.change ? " (" + (h.change > 0 ? "+" : "") + fmt(h.change) + ")" : "");
+        row.append(when, n);
+        box.append(row);
+      }
+    }
+    function party() {
+      const box = el("party");
+      for (let i = 0; i < 30; i++) {
+        const bit = document.createElement("span");
+        bit.textContent = ["🎉", "⭐", "🔥", "🐉", "✨"][i % 5];
+        bit.style.left = Math.random() * 100 + "vw";
+        bit.style.animationDelay = Math.random() * 0.8 + "s";
+        box.append(bit);
+      }
+      setTimeout(function () { box.textContent = ""; }, 3500);
+    }
+
+    el("saveBtn").addEventListener("click", function () {
+      const s = load();
+      const subs = Math.max(0, Math.floor(Number(el("subs").value) || 0));
+      let goal = Math.max(1, Math.floor(Number(el("goal").value) || 1));
+      const change = s.history.length ? subs - s.history[0].subs : 0;
+      let leveled = false;
+      while (subs >= goal) { s.reached++; goal = nextGoal(goal); leveled = true; }   // reached it: the dragon grows a stage and a new goal appears
+      s.subs = subs; s.goal = goal;
+      s.history.unshift({ when: new Date().toLocaleDateString(), subs: subs, change: change });
+      s.history = s.history.slice(0, 50);
+      save(s);
+      draw();
+      if (leveled) party();
+    });
+    el("nextGoalBtn").addEventListener("click", function () { el("goal").value = nextGoal(Math.max(0, Number(el("subs").value) || 0)); });
+    draw();
+  </script>
+</body>
+</html>
