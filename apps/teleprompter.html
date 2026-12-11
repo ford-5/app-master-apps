@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teleprompter</title>
+  <meta name="description" content="Your script scrolls slowly up the screen while you record, at the speed you choose.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    textarea { width: 100%; min-height: 220px; }
+    .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+    .settings label { display: grid; gap: 3px; font-weight: 600; font-size: 0.92rem; }
+    .prompter { position: fixed; inset: 0; z-index: 60; background: #000; color: #fff; overflow: hidden; }
+    .prompter .text { position: absolute; left: 6%; right: 6%; top: 0; font-weight: 700; line-height: 1.45; white-space: pre-wrap; will-change: transform; }
+    .prompter.mirror .text { transform-origin: center; }
+    .prompter .line { position: absolute; left: 0; right: 0; top: 38%; height: 0; border-top: 3px solid rgba(255, 211, 107, 0.7); pointer-events: none; }
+    .prompter .line::before { content: "▶"; position: absolute; left: 1%; top: -0.9em; color: #ffd36b; font-size: 1.4rem; }
+    .prompter .shade-top, .prompter .shade-bottom { position: absolute; left: 0; right: 0; pointer-events: none; }
+    .prompter .shade-top { top: 0; height: 20%; background: linear-gradient(#000, rgba(0,0,0,0)); }
+    .prompter .shade-bottom { bottom: 0; height: 25%; background: linear-gradient(rgba(0,0,0,0), #000); }
+    .prompter .bar { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 2; opacity: 0.35; transition: opacity 0.2s; }
+    .prompter .bar:hover, .prompter.paused .bar { opacity: 1; }
+    .prompter .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30vmin; font-weight: 900; color: #ffd36b; z-index: 3; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>📜 Teleprompter</h1>
+    <p class="lead">Paste your script, pick a speed, and press ▶ Start. The words scroll up past the yellow line: read the line and look at the camera.</p>
+    <section class="card">
+      <textarea id="text" aria-label="Your script" placeholder="Type or paste what you'll say…"></textarea>
+      <div class="row" style="margin-top: 8px;">
+        <button class="btn ghost small" id="fromScript">📝 Use my script from Script Helper</button>
+        <span class="hint" id="readTime"></span>
+      </div>
+      <div class="settings">
+        <label>Speed <input type="range" id="speed" min="10" max="120" value="40"><span class="hint" id="speedText"></span></label>
+        <label>Text size <input type="range" id="fontSize" min="28" max="110" value="56"></label>
+        <label style="display: flex; align-items: center; gap: 6px;"><input type="checkbox" id="mirror"> 🪞 Mirror (for a glass teleprompter)</label>
+        <label style="display: flex; align-items: center; gap: 6px;"><input type="checkbox" id="countdown" checked> 3️⃣ Count down 3, 2, 1 first</label>
+      </div>
+      <button class="btn" id="startBtn" style="margin-top: 12px;">▶ Start</button>
+      <p class="hint">While it runs: Space = pause, ⬆ ⬇ = faster or slower, ← = back a bit, Esc = stop.</p>
+    </section>
+  </main>
+
+  <div class="prompter hidden" id="prompter" role="dialog" aria-label="Teleprompter">
+    <div class="text" id="scroll"></div>
+    <div class="shade-top"></div><div class="shade-bottom"></div>
+    <div class="line"></div>
+    <div class="count hidden" id="count"></div>
+    <div class="bar">
+      <button class="btn small" id="slowerBtn">🐢</button>
+      <button class="btn gold small" id="pauseBtn">⏸</button>
+      <button class="btn small" id="fasterBtn">🐇</button>
+      <button class="btn small" id="backBtn">⏪</button>
+      <button class="btn small" id="stopBtn">✖ Stop</button>
+    </div>
+  </div>
+
+  <footer>App Master Apps · your script is saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    // speed: pixels per second the words move up
+    let y = 0, last = 0, frame = 0, paused = false, running = false;
+
+    try { el("text").value = localStorage.getItem("amPrompterText") || ""; } catch (e) { /* fine */ }
+    function remember() { try { localStorage.setItem("amPrompterText", el("text").value); } catch (e) { /* fine */ } }
+    function readTime() {
+      const words = (el("text").value.match(/\S+/g) || []).length;
+      const secs = Math.round(words / 150 * 60);
+      el("readTime").textContent = words ? words + " words · about " + Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0") + " at talking speed" : "";
+      el("speedText").textContent = el("speed").value < 30 ? "slow" : el("speed").value < 70 ? "normal" : "fast";
+    }
+    el("text").addEventListener("input", function () { remember(); readTime(); });
+    el("speed").addEventListener("input", readTime);
+    el("fromScript").addEventListener("click", function () {
+      let s = null;
+      try { s = JSON.parse(localStorage.getItem("amScriptNow") || "null"); } catch (e) { s = null; }
+      if (!s || !s.parts) { el("readTime").textContent = "No script found in Script Helper yet."; return; }
+      const names = { hook: "HOOK", problem: "THE PROBLEM", build: "THE BUILD", test: "THE TEST", ending: "ENDING" };
+      el("text").value = Object.keys(names).filter(function (k) { return s.parts[k] && s.parts[k].text.trim(); })
+        .map(function (k) { return "— " + names[k] + " —\n" + s.parts[k].text.trim(); }).join("\n\n");
+      remember(); readTime();
+    });
+
+    function place() {
+      el("scroll").style.transform = "translateY(" + (-y) + "px)" + (el("mirror").checked ? " scaleX(-1)" : "");
+    }
+    function loop(now) {
+      if (!running) return;
+      const dt = last ? (now - last) / 1000 : 0;
+      last = now;
+      if (!paused) {
+        y += Number(el("speed").value) * dt * (Number(el("fontSize").value) / 56);
+        const end = el("scroll").offsetHeight - window.innerHeight * 0.3;
+        if (y > end) { y = end; paused = true; el("prompter").classList.add("paused"); el("pauseBtn").textContent = "▶"; }
+        place();
+      }
+      frame = requestAnimationFrame(loop);
+    }
+    function start() {
+      const text = el("text").value.trim();
+      if (!text) { el("text").focus(); return; }
+      el("scroll").textContent = text + "\n\n✅ The end!";
+      el("scroll").style.fontSize = el("fontSize").value + "px";
+      el("scroll").style.paddingTop = window.innerHeight * 0.38 + "px";   // the first line starts right on the yellow line
+      el("prompter").classList.remove("hidden", "paused");
+      document.body.style.overflow = "hidden";
+      y = 0; last = 0; running = true; place();
+      paused = el("countdown").checked;
+      el("pauseBtn").textContent = "⏸";
+      if (paused) {
+        let n = 3;
+        el("count").classList.remove("hidden"); el("count").textContent = n;
+        const t = setInterval(function () {
+          n--;
+          if (n <= 0 || !running) { clearInterval(t); el("count").classList.add("hidden"); paused = false; last = 0; return; }
+          el("count").textContent = n;
+        }, 1000);
+      }
+      if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () { /* fine without it */ });
+      cancelAnimationFrame(frame); frame = requestAnimationFrame(loop);
+    }
+    function stop() {
+      running = false; cancelAnimationFrame(frame);
+      el("prompter").classList.add("hidden"); document.body.style.overflow = "";
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    }
+    function togglePause() { paused = !paused; last = 0; el("prompter").classList.toggle("paused", paused); el("pauseBtn").textContent = paused ? "▶" : "⏸"; }
+    function faster(d) { el("speed").value = String(Math.min(120, Math.max(10, Number(el("speed").value) + d))); readTime(); }
+    el("startBtn").addEventListener("click", start);
+    el("stopBtn").addEventListener("click", stop);
+    el("pauseBtn").addEventListener("click", togglePause);
+    el("fasterBtn").addEventListener("click", function () { faster(8); });
+    el("slowerBtn").addEventListener("click", function () { faster(-8); });
+    el("backBtn").addEventListener("click", function () { y = Math.max(0, y - 150); place(); });
+    document.addEventListener("keydown", function (e) {
+      if (el("prompter").classList.contains("hidden")) return;
+      if (e.key === " ") { e.preventDefault(); togglePause(); }
+      else if (e.key === "Escape") stop();
+      else if (e.key === "ArrowUp") { e.preventDefault(); faster(8); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); faster(-8); }
+      else if (e.key === "ArrowLeft") { y = Math.max(0, y - 150); place(); }
+    });
+    el("mirror").addEventListener("change", place);
+    readTime();
+  </script>
+</body>
+</html>
