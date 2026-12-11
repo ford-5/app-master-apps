@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quest Board</title>
+  <meta name="description" content="Turn chores and homework into quests: finish them to earn gold and XP, level up your hero, and spend gold on real rewards.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .hero { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+    .hero .face { font-size: 3.6rem; line-height: 1; cursor: pointer; background: none; border: 0; }
+    .xpbar { height: 16px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 4px 0; }
+    .xpbar div { height: 100%; background: linear-gradient(90deg, var(--purple), var(--pink)); transition: width 0.4s; }
+    .purse { font-size: 1.4rem; font-weight: 800; }
+    .quests, .rewards { display: grid; gap: 8px; }
+    .quest { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-left: 6px solid var(--gold); border-radius: 12px; background: var(--card); }
+    .quest.done { opacity: 0.55; border-left-color: var(--teal); }
+    .quest .pay { color: var(--soft); font-size: 0.85rem; }
+    .reward { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+    .reward span { flex: 1; }
+    .levelup { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(15,11,46,0.75); z-index: 50; font-size: clamp(2rem, 8vw, 4rem); font-weight: 900; color: #ffd36b; text-align: center; white-space: pre-line; }
+    .log div { border-bottom: 1px solid var(--line); padding: 3px 0; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>📜 Quest Board</h1>
+    <p class="lead">Chores and homework are quests now. Finish one to earn gold and XP, level up your hero, and spend the gold on rewards your family agrees on.</p>
+
+    <section class="card hero">
+      <button class="face" id="face" title="Tap to change your hero">🧙</button>
+      <div>
+        <div class="row"><input id="heroName" maxlength="20" style="font-weight: 800;" aria-label="Hero name"><span class="purse" id="purse"></span></div>
+        <strong id="level"></strong>
+        <div class="xpbar"><div id="xpFill"></div></div>
+        <span class="hint" id="xpText"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title" style="margin-top: 0;">⚔️ Today's quests</h2>
+      <div class="quests" id="quests"></div>
+      <div class="row" style="margin-top: 10px;">
+        <input id="qName" maxlength="40" placeholder="New quest, e.g. tidy my room" style="flex: 1 1 200px;" aria-label="New quest">
+        <label class="hint">🪙 <input id="qGold" type="number" min="0" max="999" value="5" style="width: 64px;"></label>
+        <label class="hint">⭐ XP <input id="qXp" type="number" min="0" max="999" value="10" style="width: 64px;"></label>
+        <label class="hint"><input type="checkbox" id="qDaily" checked> 🔁 every day</label>
+        <button class="btn" id="addQuest">➕ Add quest</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title" style="margin-top: 0;">🎁 Reward shop</h2>
+      <p class="hint">Make up rewards with your family, like 30 minutes of games or picking dinner. Buy them with your gold.</p>
+      <div class="rewards" id="rewards"></div>
+      <div class="row" style="margin-top: 8px;">
+        <input id="rName" maxlength="40" placeholder="e.g. 30 min of video games" style="flex: 1 1 200px;" aria-label="New reward">
+        <label class="hint">🪙 <input id="rCost" type="number" min="1" max="9999" value="30" style="width: 70px;"></label>
+        <button class="btn ghost" id="addReward">➕ Add reward</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <strong>📒 Adventure log</strong>
+      <div class="log" id="log"></div>
+    </section>
+  </main>
+  <div class="levelup hidden" id="levelup" aria-live="assertive"></div>
+
+  <footer>App Master Apps · saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const FACES = ["🧙", "🧝", "🦸", "🥷", "🧛", "🧜", "🤴", "👸", "🐉", "🦄", "🐱", "🤖"];
+    const TITLES = ["Apprentice", "Squire", "Adventurer", "Hero", "Champion", "Knight", "Hero of the Realm", "Legend", "Mythic Legend"];
+    const today = function () { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+    // XP needed to reach the next level grows each level: 50, 100, 150, ...
+    const xpFor = function (level) { return 50 * level; };
+    function load() {
+      try { const v = JSON.parse(localStorage.getItem("amQuestBoard") || "null"); if (v && Array.isArray(v.quests)) return v; } catch (e) { /* new */ }
+      return { name: "My Hero", face: 0, gold: 0, xp: 0, level: 1,
+        quests: [{ name: "Make my bed", gold: 2, xp: 5, daily: true, done: "" }, { name: "Homework", gold: 5, xp: 15, daily: true, done: "" }, { name: "Feed the pet", gold: 3, xp: 5, daily: true, done: "" }, { name: "Clean my room", gold: 10, xp: 25, daily: false, done: "" }],
+        rewards: [{ name: "30 minutes of video games", cost: 30 }, { name: "Pick what's for dinner", cost: 50 }, { name: "Stay up 15 minutes later", cost: 40 }], log: [] };
+    }
+    function save() { try { localStorage.setItem("amQuestBoard", JSON.stringify(s)); } catch (e) { /* this visit only */ } }
+    let s = load();
+    function note(text) { s.log.unshift(new Date().toLocaleDateString() + " · " + text); s.log = s.log.slice(0, 60); }
+    function sound(notes) {
+      try { const a = new (window.AudioContext || window.webkitAudioContext)();
+        notes.forEach(function (f, i) { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * 0.1; o.type = "triangle"; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.15, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.45); });
+      } catch (e) { /* no sound */ }
+    }
+    function draw() {
+      el("face").textContent = FACES[s.face % FACES.length];
+      el("heroName").value = s.name;
+      el("purse").textContent = "🪙 " + s.gold;
+      el("level").textContent = "Level " + s.level + " · " + TITLES[Math.min(s.level - 1, TITLES.length - 1)];
+      el("xpFill").style.width = Math.min(100, s.xp / xpFor(s.level) * 100) + "%";
+      el("xpText").textContent = s.xp + " / " + xpFor(s.level) + " XP to level " + (s.level + 1);
+      const box = el("quests"); box.textContent = "";
+      s.quests.forEach(function (q, i) {
+        const doneToday = q.done === today() || (!q.daily && q.done);
+        const row = document.createElement("div"); row.className = "quest" + (doneToday ? " done" : "");
+        const name = document.createElement("div");
+        const t = document.createElement("strong"); t.textContent = (doneToday ? "✅ " : "⚔️ ") + q.name;
+        const pay = document.createElement("div"); pay.className = "pay"; pay.textContent = "🪙 " + q.gold + " · ⭐ " + q.xp + " XP" + (q.daily ? " · 🔁 every day" : " · once");
+        name.append(t, pay);
+        const go = document.createElement("button"); go.className = "btn small" + (doneToday ? " ghost" : ""); go.textContent = doneToday ? "Done!" : "✔ Finish";
+        go.disabled = !!doneToday;
+        go.addEventListener("click", function () { finish(i); });
+        const del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "🗑"; del.title = "Remove quest";
+        del.addEventListener("click", function () { if (confirm("Remove the quest \"" + q.name + "\"?")) { s.quests.splice(i, 1); save(); draw(); } });
+        row.append(name, go, del); box.append(row);
+      });
+      const shop = el("rewards"); shop.textContent = "";
+      s.rewards.forEach(function (r, i) {
+        const row = document.createElement("div"); row.className = "reward";
+        const t = document.createElement("span"); t.textContent = "🎁 " + r.name + " · 🪙 " + r.cost;
+        const buy = document.createElement("button"); buy.className = "btn gold small"; buy.textContent = "Buy"; buy.disabled = s.gold < r.cost;
+        buy.addEventListener("click", function () {
+          if (s.gold < r.cost) return;
+          s.gold -= r.cost; note("🎁 Bought: " + r.name + " (−" + r.cost + " gold)"); sound([660, 880, 1320]); save(); draw();
+          alert("🎁 You bought: " + r.name + "!\nShow this to a grown-up to get your reward.");
+        });
+        const del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "🗑";
+        del.addEventListener("click", function () { s.rewards.splice(i, 1); save(); draw(); });
+        row.append(t, buy, del); shop.append(row);
+      });
+      el("log").textContent = "";
+      for (const line of s.log.slice(0, 15)) { const d = document.createElement("div"); d.textContent = line; el("log").append(d); }
+    }
+    function finish(i) {
+      const q = s.quests[i];
+      q.done = today();
+      s.gold += Number(q.gold) || 0; s.xp += Number(q.xp) || 0;
+      note("⚔️ " + q.name + ": +" + q.gold + " gold, +" + q.xp + " XP");
+      let leveled = false;
+      while (s.xp >= xpFor(s.level)) { s.xp -= xpFor(s.level); s.level++; leveled = true; }
+      sound(leveled ? [523, 659, 784, 1047, 1319] : [784, 1047]);
+      if (leveled) {
+        note("🎉 Reached level " + s.level + "!");
+        el("levelup").textContent = "🎉 LEVEL " + s.level + "!\n" + TITLES[Math.min(s.level - 1, TITLES.length - 1)];
+        el("levelup").classList.remove("hidden");
+        setTimeout(function () { el("levelup").classList.add("hidden"); }, 2200);
+      }
+      save(); draw();
+    }
+    el("face").addEventListener("click", function () { s.face = (s.face + 1) % FACES.length; save(); draw(); });
+    el("heroName").addEventListener("input", function () { s.name = el("heroName").value.slice(0, 20); save(); });
+    el("levelup").addEventListener("click", function () { el("levelup").classList.add("hidden"); });
+    el("addQuest").addEventListener("click", function () {
+      const name = el("qName").value.trim().slice(0, 40); if (!name) return;
+      s.quests.push({ name: name, gold: Math.max(0, Number(el("qGold").value) || 0), xp: Math.max(0, Number(el("qXp").value) || 0), daily: el("qDaily").checked, done: "" });
+      el("qName").value = ""; save(); draw();
+    });
+    el("addReward").addEventListener("click", function () {
+      const name = el("rName").value.trim().slice(0, 40); if (!name) return;
+      s.rewards.push({ name: name, cost: Math.max(1, Number(el("rCost").value) || 1) }); el("rName").value = ""; save(); draw();
+    });
+    draw();
+  </script>
+</body>
+</html>
