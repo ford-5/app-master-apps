@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recipe Box</title>
+  <meta name="description" content="Save recipes with a picture, and scale them up or down for more or fewer people.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+    .rcard { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card); cursor: pointer; text-align: left; padding: 0; font: inherit; color: var(--ink); }
+    .rcard .pic { height: 110px; display: grid; place-items: center; font-size: 3rem; background: var(--bg); background-size: cover; background-position: center; }
+    .rcard strong { display: block; padding: 8px 10px 2px; }
+    .rcard span { display: block; padding: 0 10px 8px; color: var(--soft); font-size: 0.82rem; }
+    .view .pic { height: 200px; border-radius: 14px; display: grid; place-items: center; font-size: 5rem; background: var(--bg); background-size: cover; background-position: center; }
+    .view ul { padding-left: 20px; }
+    .view ol li { margin: 6px 0; }
+    .view li.got { text-decoration: line-through; opacity: 0.5; }
+    .editor label { display: grid; gap: 3px; font-weight: 600; margin: 6px 0; }
+    .editor textarea { width: 100%; min-height: 110px; }
+    .editor input[type=text] { width: 100%; }
+    @media print { .no-print { display: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <div id="listView">
+      <h1>🍳 Recipe Box</h1>
+      <p class="lead">Your recipes in one place. Open one to scale it for more people, and tick off ingredients as you go.</p>
+      <div class="row">
+        <input id="search" placeholder="🔎 Find a recipe…" style="flex: 1 1 220px;" aria-label="Find a recipe">
+        <button class="btn" id="newBtn">➕ New recipe</button>
+      </div>
+      <div class="cards" id="cards" style="margin-top: 12px;"></div>
+    </div>
+
+    <div id="recipeView" class="hidden view">
+      <p class="no-print"><button class="btn ghost small" id="backBtn">← All recipes</button></p>
+      <div class="pic" id="vPic"></div>
+      <h1 id="vTitle"></h1>
+      <p class="hint" id="vInfo"></p>
+      <div class="row no-print">
+        <span>🍽️ Make it for</span>
+        <button class="btn ghost small" id="lessBtn">−</button>
+        <strong id="vServes"></strong>
+        <button class="btn ghost small" id="moreBtn">+</button>
+        <span>people</span>
+      </div>
+      <h2 class="section-title">🛒 Ingredients <span class="hint">(tap to tick off)</span></h2>
+      <ul id="vIngredients"></ul>
+      <h2 class="section-title">👩‍🍳 Steps</h2>
+      <ol id="vSteps"></ol>
+      <div class="row no-print">
+        <button class="btn ghost small" id="editBtn">✏️ Edit</button>
+        <button class="btn ghost small" id="printBtn">🖨️ Print</button>
+        <button class="btn ghost small" id="deleteBtn">🗑 Delete</button>
+      </div>
+    </div>
+
+    <div id="editView" class="hidden card editor">
+      <h2 id="eHead">New recipe</h2>
+      <label>Name <input type="text" id="eTitle" maxlength="60" placeholder="e.g. Dragon pancakes"></label>
+      <div class="row">
+        <label>Emoji <select id="eEmoji"><option>🍳</option><option>🥞</option><option>🍪</option><option>🍕</option><option>🍝</option><option>🥗</option><option>🍰</option><option>🍲</option><option>🌮</option><option>🍔</option><option>🥤</option><option>🍞</option></select></label>
+        <label>Serves <input type="number" id="eServes" min="1" max="50" value="4" style="width: 80px;"></label>
+        <label>Minutes <input type="number" id="eMinutes" min="1" max="600" value="30" style="width: 90px;"></label>
+        <label>Photo (optional) <input type="file" id="ePhoto" accept="image/*"></label>
+      </div>
+      <label>Ingredients (one per line, amount first: "2 cups flour", "1/2 tsp salt", "3 eggs")
+        <textarea id="eIngredients" maxlength="3000"></textarea></label>
+      <label>Steps (one per line)
+        <textarea id="eSteps" maxlength="6000"></textarea></label>
+      <div class="row">
+        <button class="btn" id="saveBtn">💾 Save recipe</button>
+        <button class="btn ghost" id="cancelBtn">Cancel</button>
+        <span id="eNote" class="hint" role="status"></span>
+      </div>
+    </div>
+  </main>
+
+  <footer class="no-print">App Master Apps · recipes are saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    function load() { try { const v = JSON.parse(localStorage.getItem("amRecipes") || "null"); if (Array.isArray(v)) return v; } catch (e) { /* new */ }
+      return [{ id: 1, title: "Fluffy Pancakes", emoji: "🥞", serves: 4, minutes: 20, photo: "",
+        ingredients: ["1 1/2 cups flour", "2 tbsp sugar", "2 tsp baking powder", "1/2 tsp salt", "1 1/4 cups milk", "1 egg", "3 tbsp melted butter"],
+        steps: ["Mix the flour, sugar, baking powder and salt in a big bowl.", "In another bowl, whisk the milk, egg and butter.", "Pour the wet into the dry and stir until just mixed (lumps are OK!).", "Ask a grown-up to heat a pan. Pour 1/4 cup of batter for each pancake.", "Flip when you see bubbles. Cook until golden."] }]; }
+    function store(list) { try { localStorage.setItem("amRecipes", JSON.stringify(list)); return true; } catch (e) { return false; } }
+    let recipes = load(), current = null, editing = null, scale = 1, photoData = "";
+
+    function show(view) { for (const v of ["listView", "recipeView", "editView"]) el(v).classList.toggle("hidden", v !== view); window.scrollTo(0, 0); }
+
+    function drawList() {
+      const q = el("search").value.trim().toLowerCase();
+      el("cards").textContent = "";
+      recipes.filter(function (r) { return !q || (r.title + " " + r.ingredients.join(" ")).toLowerCase().includes(q); }).forEach(function (r) {
+        const b = document.createElement("button"); b.className = "rcard";
+        const pic = document.createElement("div"); pic.className = "pic";
+        if (r.photo) pic.style.backgroundImage = "url(" + r.photo + ")"; else pic.textContent = r.emoji;
+        const t = document.createElement("strong"); t.textContent = r.title;
+        const i = document.createElement("span"); i.textContent = "⏱️ " + r.minutes + " min · 🍽️ serves " + r.serves;
+        b.append(pic, t, i);
+        b.addEventListener("click", function () { openRecipe(r.id); });
+        el("cards").append(b);
+      });
+    }
+
+    // Scaling: the number at the start of a line ("1 1/2", "3/4", "2.5", "3") is multiplied; nice fractions come back out
+    function parseAmount(text) {
+      const m = /^\s*(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)(\s*)(.*)$/.exec(text);
+      if (!m) return null;
+      let n;
+      if (m[1].includes(" ")) { const [w, f] = m[1].trim().split(/\s+/); const [a, b] = f.split("/"); n = Number(w) + Number(a) / Number(b); }
+      else if (m[1].includes("/")) { const [a, b] = m[1].split("/"); n = Number(a) / Number(b); }
+      else n = Number(m[1]);
+      return { n: n, rest: m[3] };
+    }
+    function niceAmount(n) {
+      const whole = Math.floor(n + 1e-9), frac = n - whole;
+      const FRACS = [[0, ""], [0.125, "1/8"], [0.25, "1/4"], [1 / 3, "1/3"], [0.375, "3/8"], [0.5, "1/2"], [0.625, "5/8"], [2 / 3, "2/3"], [0.75, "3/4"], [0.875, "7/8"], [1, ""]];
+      let best = FRACS[0];
+      for (const f of FRACS) if (Math.abs(f[0] - frac) < Math.abs(best[0] - frac)) best = f;
+      const w = whole + (best[0] === 1 ? 1 : 0);
+      if (Math.abs(best[0] - frac) > 0.06) return String(Math.round(n * 100) / 100);   // not close to a kitchen fraction
+      return best[1] ? (w ? w + " " + best[1] : best[1]) : String(w);
+    }
+    function openRecipe(id) {
+      current = recipes.find(function (r) { return r.id === id; });
+      if (!current) return;
+      scale = 1;
+      el("vTitle").textContent = current.emoji + " " + current.title;
+      el("vPic").textContent = current.photo ? "" : current.emoji;
+      el("vPic").style.backgroundImage = current.photo ? "url(" + current.photo + ")" : "";
+      el("vInfo").textContent = "⏱️ " + current.minutes + " minutes";
+      drawRecipe();
+      show("recipeView");
+    }
+    function drawRecipe() {
+      const people = Math.max(1, Math.round(current.serves * scale));
+      el("vServes").textContent = people;
+      const factor = people / current.serves;
+      el("vIngredients").textContent = "";
+      for (const line of current.ingredients) {
+        const li = document.createElement("li");
+        const a = parseAmount(line);
+        li.textContent = a && factor !== 1 ? niceAmount(a.n * factor) + " " + a.rest : line;
+        li.addEventListener("click", function () { li.classList.toggle("got"); });
+        el("vIngredients").append(li);
+      }
+      el("vSteps").textContent = "";
+      for (const s of current.steps) { const li = document.createElement("li"); li.textContent = s; el("vSteps").append(li); }
+    }
+    el("moreBtn").addEventListener("click", function () { scale = (Math.round(current.serves * scale) + 1) / current.serves; drawRecipe(); });
+    el("lessBtn").addEventListener("click", function () { const p = Math.round(current.serves * scale); if (p > 1) { scale = (p - 1) / current.serves; drawRecipe(); } });
+    el("backBtn").addEventListener("click", function () { show("listView"); drawList(); });
+    el("printBtn").addEventListener("click", function () { window.print(); });
+    el("deleteBtn").addEventListener("click", function () {
+      if (!confirm("Delete " + current.title + "?")) return;
+      recipes = recipes.filter(function (r) { return r !== current; }); store(recipes); show("listView"); drawList();
+    });
+
+    function openEditor(recipe) {
+      editing = recipe; photoData = recipe ? recipe.photo || "" : "";
+      el("eHead").textContent = recipe ? "Edit recipe" : "New recipe";
+      el("eTitle").value = recipe ? recipe.title : ""; el("eEmoji").value = recipe ? recipe.emoji : "🍳";
+      el("eServes").value = recipe ? recipe.serves : 4; el("eMinutes").value = recipe ? recipe.minutes : 30;
+      el("eIngredients").value = recipe ? recipe.ingredients.join("\n") : ""; el("eSteps").value = recipe ? recipe.steps.join("\n") : "";
+      el("ePhoto").value = ""; el("eNote").textContent = "";
+      show("editView");
+    }
+    el("newBtn").addEventListener("click", function () { openEditor(null); });
+    el("editBtn").addEventListener("click", function () { openEditor(current); });
+    el("cancelBtn").addEventListener("click", function () { if (editing) openRecipe(editing.id); else show("listView"); });
+    // photos are shrunk to 400 px wide so many recipes fit in the browser's storage
+    el("ePhoto").addEventListener("change", function () {
+      const file = el("ePhoto").files[0]; if (!file) return;
+      const img = new Image();
+      img.onload = function () {
+        const w = Math.min(400, img.width), h = Math.round(img.height * w / img.width);
+        const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h);
+        photoData = c.toDataURL("image/jpeg", 0.75); URL.revokeObjectURL(img.src);
+        el("eNote").textContent = "📷 Photo added.";
+      };
+      img.src = URL.createObjectURL(file);
+    });
+    el("saveBtn").addEventListener("click", function () {
+      const title = el("eTitle").value.trim().slice(0, 60);
+      if (!title) { el("eNote").textContent = "Give your recipe a name."; return; }
+      const lines = function (id) { return el(id).value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean); };
+      const r = editing || { id: Date.now() };
+      Object.assign(r, { title: title, emoji: el("eEmoji").value, serves: Math.max(1, Math.round(Number(el("eServes").value) || 4)),
+        minutes: Math.max(1, Math.round(Number(el("eMinutes").value) || 30)), photo: photoData, ingredients: lines("eIngredients"), steps: lines("eSteps") });
+      if (!editing) recipes.unshift(r);
+      if (!store(recipes)) { el("eNote").textContent = "⚠️ The browser is full: try a smaller photo or none."; return; }
+      openRecipe(r.id);
+    });
+    el("search").addEventListener("input", drawList);
+    drawList();
+  </script>
+</body>
+</html>
