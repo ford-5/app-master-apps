@@ -1,0 +1,62 @@
+// =====================================================================
+// EVERY APP IDEA and where it lives. Numbers match "New App IDEAS.md".
+// home: which main app it belongs to (see MAIN_APPS). page: set when it's built.
+// Used by the home page (index.html) and by suite.html (one main app with tabs).
+// =====================================================================
+const MAIN_APPS = {
+  creator: { icon: "🎬", name: "Creator Studio", about: "Everything for making videos for The App Master channel.", color: "#e0457b" },
+  home:    { icon: "🏠", name: "Home Helper", about: "Homework, money, birthdays, pets, recipes and chores.", color: "#13a88f" },
+  arcade:  { icon: "🎮", name: "Game Arcade", about: "Games to play on your own or with friends.", color: "#4b36b0" },
+  code:    { icon: "💻", name: "Code Lab", about: "Learn to code and make your own apps.", color: "#3e8fd6" },
+  dt:      { icon: "🐉", name: "Going into Dragon Table", about: "Game-night tools that are moving into your Dragon Table app.", color: "#8a5a32", link: "https://ford-5.github.io/dragon-table/" },
+  pf:      { icon: "🖨️", name: "Going into Print Forge", about: "3D-printing tools that are moving into your Print Forge app.", color: "#ff9a3d", link: "https://ford-5.github.io/pf" }
+};
+const APPS = [
+  [1, "🎲", "Dice Lab", "Design your own dice and roll them in 3D", "pf"],
+  [2, "🗺️", "World Builder", "Draw a fantasy world map for your adventures", "dt"],
+  [3, "👹", "Monster Maker", "Build a monster from parts, with fair stats", "dt"],
+  [4, "🎨", "Character Art Studio", "Dress up a hero picture for cards and tokens", "dt", "apps/character-art.html"],
+  [5, "🎵", "Music Box", "Make your own tunes for battles and taverns", "dt"],
+  [6, "📜", "Quest Board", "Chores and homework become quests with gold and XP", "home", "apps/quest-board.html"],
+  [7, "🖨️", "Print Tracker", "Photos and notes about everything you've printed", "pf"],
+  [8, "🧵", "Filament Calculator", "How much plastic is left on a spool", "pf", "apps/filament-calculator.html"],
+  [9, "🖌️", "Paint Planner", "Plan colors for your minis from your own paints", "pf"],
+  [10, "🏰", "Terrain Forge", "Printable walls, doors, trees and bridges on a grid", "pf"],
+  [11, "🖼️", "Thumbnail Maker", "Big text, the crown logo and bright colors", "creator", "apps/thumbnail-maker.html"],
+  [12, "🫙", "Video Idea Jar", "A random video idea at a tap", "creator", "apps/video-idea-jar.html"],
+  [13, "📝", "Script Helper", "Plan a video in 5 boxes, with timers", "creator", "apps/script-helper.html"],
+  [14, "📈", "Subscriber Goal Tracker", "A dragon that grows toward your goal", "creator", "apps/subscriber-goal.html"],
+  [15, "📜", "Teleprompter", "Your script scrolls while you record", "creator", "apps/teleprompter.html"],
+  [16, "🏃", "Dungeon Dash", "Run through rooms and dodge traps", "arcade"],
+  [17, "🃏", "Monster Cards", "A card-battle game with monsters", "arcade"],
+  [18, "🌉", "Riddle Bridge", "Answer the troll's riddles to cross", "arcade", "apps/riddle-bridge.html"],
+  [19, "🧗", "Tower Parkour 2", "Parkour with levels you design", "arcade"],
+  [20, "🐲", "Pet Dragon", "Raise a baby dragon over weeks", "arcade"],
+  [21, "⏲️", "Homework Timer", "20 minutes of focus, then a 5-minute break", "home", "apps/homework-timer.html"],
+  [22, "🐷", "Allowance Tracker", "Saved, spent, and saving for", "home", "apps/allowance-tracker.html"],
+  [23, "🍳", "Recipe Box", "Recipes with pictures, scaled for more people", "home", "apps/recipe-box.html"],
+  [24, "🎂", "Birthday Reminder", "Never forget a birthday (with gift ideas)", "home", "apps/birthday-reminder.html"],
+  [25, "🐶", "Pet Care Chart", "Feeding, walks and vet visits", "home", "apps/pet-care.html"],
+  [26, "🧱", "Block Builder", "Snap blocks together in 3D", "pf"],
+  [27, "📄", "Paper Craft Maker", "Fold-and-glue paper models", "pf"],
+  [28, "👾", "Pixel Art Studio", "Pixel art that becomes a magnet or keychain", "pf", "apps/pixel-art-studio.html"],
+  [29, "🤖", "Robot Planner", "Parts, wires and code steps for a gadget", "code"],
+  [30, "🧰", "App Maker for Kids", "Answer questions and it builds a tiny app", "code"],
+  [31, "🏪", "Hero Market", "List your heroes for hire", "dt"],
+  [32, "💰", "Gold Splitter", "Split a price fairly, and remember who still owes", "dt", "apps/gold-splitter.html"],
+  [33, "🧹", "Chore Quest Party", "Chores earn gold that hires treats", "home"],
+  [34, "💬", "Comic Maker", "A game night becomes a 4-panel comic", "creator"],
+  [35, "🏷️", "Name Forge", "Names for heroes, towns, dragons, shops and pets", "dt", "apps/name-forge.html"],
+  [36, "♟️", "Board Game Night Planner", "Game, guests, snacks and a score sheet", "home", "apps/game-night-planner.html"],
+  [37, "🎲", "Story Dice Studio", "Roll picture dice and tell a story", "creator"],
+  [38, "✅", "YouTube Upload Checklist", "Title, thumbnail, tags, and \"did you say subscribe?\"", "creator", "apps/upload-checklist.html"],
+  [39, "🧩", "Map to Tiles", "Which dungeon tiles to print for your battle map", "pf"],
+  [40, "📦", "Game Night Print Kit", "Everything to print for one adventure", "pf"],
+  [41, "🗃️", "Box & Insert Maker", "A box with a slot for every dice, card and mini", "pf"],
+  [42, "📺", "Table Screen", "Whose turn it is, on a tablet in the middle of the table", "dt"],
+  [43, "📜", "Prop Maker", "Wanted posters, old maps and sealed letters", "dt", "apps/prop-maker.html"],
+  [44, "🏅", "Medal Forge", "Design a medal and 3D print it", "pf", "apps/medal-forge.html"],
+  [45, "🔊", "Sound Board", "Thunder, roars and creaky doors at a tap", "dt", "apps/sound-board.html"],
+  [46, "🖌️", "Mini Painter", "Paint a mini on screen before you print it", "pf"],
+  [47, "🧑‍💻", "Code Kit", "Everything for coding, plus ready-made code to copy", "code"]
+];

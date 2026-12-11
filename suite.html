@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Master Apps</title>
+  <meta name="description" content="One main app with all its tools in tabs.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* one screen: the bar on top, the tabs, then the tool fills the rest */
+    html, body { height: 100%; }
+    body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+    .suite-head { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--card); border-bottom: 1px solid var(--line); flex: none; }
+    .suite-head img { width: 34px; height: 34px; border-radius: 9px; }
+    .suite-head h1 { margin: 0; font-size: 1.2rem; flex: 1; }
+    .tabs { display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; flex: none; background: var(--bg); border-bottom: 1px solid var(--line); }
+    .tab { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
+    .tab.on { background: var(--accent, var(--purple)); border-color: var(--accent, var(--purple)); color: #fff; }
+    .tab.soon { opacity: 0.5; }
+    iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
+    .soon-box { flex: 1; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--soft); }
+  </style>
+</head>
+<body>
+  <div class="suite-head">
+    <img src="icons/icon.svg" alt="">
+    <h1 id="suiteName"></h1>
+    <a class="btn ghost small" href="index.html">🏠 All main apps</a>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Tools"></nav>
+  <iframe id="frame" title="Tool"></iframe>
+  <div class="soon-box hidden" id="soon"></div>
+
+  <script src="apps-list.js"></script>
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const params = new URLSearchParams(location.search);
+    const key = MAIN_APPS[params.get("app")] ? params.get("app") : "creator";
+    const main = MAIN_APPS[key];
+    const tools = APPS.filter(function (a) { return a[4] === key; }).sort(function (a, b) { return (b[5] ? 1 : 0) - (a[5] ? 1 : 0); });   // ready ones first
+    document.title = main.name;
+    el("suiteName").textContent = main.icon + " " + main.name;
+    document.documentElement.style.setProperty("--accent", main.color);
+
+    // Inside the main app, a tool's own top bar and footer are hidden (the main app has its own)
+    el("frame").addEventListener("load", function () {
+      try {
+        const doc = el("frame").contentDocument;
+        const style = doc.createElement("style");
+        style.textContent = ".topbar, footer { display: none !important; } main { padding-top: 8px; }";
+        doc.head.append(style);
+        // links inside a tool that go back "home" should go to this main app instead
+        for (const a of doc.querySelectorAll('a[href$="index.html"]')) a.addEventListener("click", function (e) { e.preventDefault(); });
+      } catch (e) { /* a tool from another site: leave it */ }
+    });
+    function open(tool) {
+      for (const t of el("tabs").children) t.classList.toggle("on", t.dataset.num === String(tool[0]));
+      if (tool[5]) {
+        el("frame").classList.remove("hidden"); el("soon").classList.add("hidden");
+        el("frame").src = tool[5];
+        document.title = tool[2] + " · " + main.name;
+      } else {
+        el("frame").classList.add("hidden"); el("soon").classList.remove("hidden");
+        el("soon").textContent = tool[1] + " " + tool[2] + " is coming soon: " + tool[3] + ".";
+      }
+      history.replaceState(null, "", "?app=" + key + "&tool=" + tool[0]);
+      try { localStorage.setItem("amSuiteTab-" + key, String(tool[0])); } catch (e) { /* fine */ }
+    }
+    for (const tool of tools) {
+      const b = document.createElement("button");
+      b.className = "tab" + (tool[5] ? "" : " soon");
+      b.dataset.num = tool[0];
+      b.textContent = tool[1] + " " + tool[2] + (tool[5] ? "" : " (soon)");
+      b.addEventListener("click", function () { open(tool); });
+      el("tabs").append(b);
+    }
+    let start = Number(params.get("tool"));
+    if (!start) { try { start = Number(localStorage.getItem("amSuiteTab-" + key)); } catch (e) { start = 0; } }
+    open(tools.find(function (t) { return t[0] === start; }) || tools.find(function (t) { return t[5]; }) || tools[0]);
+  </script>
+</body>
+</html>
