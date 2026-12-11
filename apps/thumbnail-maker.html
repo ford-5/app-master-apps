@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thumbnail Maker</title>
+  <meta name="description" content="Make a bright video thumbnail with big text, the crown logo, a picture and a sticker, sized 1280 × 720.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .maker { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+    @media (max-width: 800px) { .maker { grid-template-columns: 1fr; } }
+    #thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; box-shadow: var(--shadow); display: block; }
+    .controls { display: grid; gap: 8px; }
+    .controls label { display: grid; gap: 3px; font-weight: 600; font-size: 0.92rem; }
+    .controls input[type=text] { width: 100%; }
+    .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+    .swatch { width: 36px; height: 36px; border-radius: 10px; border: 2px solid var(--line); cursor: pointer; }
+    .swatch.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+    .preview-small { margin-top: 8px; }
+    .preview-small canvas { width: 168px; height: 94px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🖼️ Thumbnail Maker</h1>
+    <p class="lead">Big words, bright colors and the crown logo, made at the size video sites want (1280 × 720). Then press ⬇ Download.</p>
+
+    <div class="maker">
+      <div>
+        <canvas id="thumb" width="1280" height="720" aria-label="Your thumbnail"></canvas>
+        <div class="preview-small hint">How it looks tiny, in a list of videos: <br><canvas id="small" width="336" height="188"></canvas></div>
+      </div>
+      <section class="card controls">
+        <label>Big words (top) <input type="text" id="line1" maxlength="24" value="I BUILT A GAME"></label>
+        <label>Big words (bottom) <input type="text" id="line2" maxlength="24" value="IN 10 MINUTES!"></label>
+        <label>Text color <input type="color" id="textColor" value="#ffffff"></label>
+        <span class="hint">Background</span>
+        <div class="swatches" id="backgrounds"></div>
+        <label>Sticker
+          <select id="sticker">
+            <option value="">none</option><option selected>🐉</option><option>🔥</option><option>😱</option><option>🎮</option>
+            <option>💻</option><option>⏱️</option><option>🏆</option><option>🤯</option><option>✨</option><option>🎲</option><option>❓</option>
+          </select></label>
+        <label class="row" style="display: flex;"><input type="checkbox" id="logoOn" checked> 👑 Show the crown logo</label>
+        <label>Your picture (a screenshot of the app, or you) <input type="file" id="photo" accept="image/*"></label>
+        <label>Picture side <select id="photoSide"><option value="right">right</option><option value="left">left</option></select></label>
+        <div class="row">
+          <button class="btn" id="downloadBtn">⬇ Download</button>
+          <button class="btn ghost small" id="clearPhoto">✖ Remove picture</button>
+        </div>
+        <p class="hint">Your picture stays on this computer: nothing is uploaded.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer>App Master Apps · 1280 × 720 PNG</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const BACKGROUNDS = [["#3b2a8f", "#0f0b2e"], ["#ff5d8f", "#7b2ff7"], ["#ffb43d", "#ff5d3d"], ["#13a88f", "#0b3d5c"], ["#1e90ff", "#0b1f4f"], ["#222222", "#000000"], ["#7cdf5a", "#14632d"]];
+    let bg = BACKGROUNDS[0], photo = null;
+    const logo = new Image();
+    logo.src = "../icons/icon.svg";
+    logo.onload = draw;
+
+    // Text that shrinks to fit the width, with a thick dark outline so it reads on any picture
+    function bigText(ctx, text, x, y, maxWidth, size, color) {
+      if (!text) return;
+      let s = size;
+      ctx.font = "900 " + s + "px 'Avenir Next', 'Arial Black', Impact, sans-serif";
+      while (ctx.measureText(text).width > maxWidth && s > 40) { s -= 4; ctx.font = "900 " + s + "px 'Avenir Next', 'Arial Black', Impact, sans-serif"; }
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(10, s * 0.16);
+      ctx.strokeStyle = "rgba(10, 5, 30, 0.95)";
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y);
+    }
+    function draw() {
+      const c = el("thumb"), ctx = c.getContext("2d");
+      const W = c.width, H = c.height;
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, bg[0]); grad.addColorStop(1, bg[1]);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      // light rays behind everything
+      ctx.save(); ctx.globalAlpha = 0.08; ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.moveTo(W / 2, H / 2); ctx.arc(W / 2, H / 2, W, i * Math.PI / 6, i * Math.PI / 6 + Math.PI / 14); ctx.fill(); }
+      ctx.restore();
+      const left = el("photoSide").value === "left";
+      let textX = 40, textW = W - 80;
+      if (photo) {
+        // the picture fills one side (cropped to fit), with a white frame
+        const boxW = 560, boxH = 600, bx = left ? 40 : W - boxW - 40, by = (H - boxH) / 2;
+        const scale = Math.max(boxW / photo.width, boxH / photo.height);
+        const sw = boxW / scale, sh = boxH / scale;
+        ctx.save();
+        ctx.fillStyle = "#fff"; ctx.fillRect(bx - 8, by - 8, boxW + 16, boxH + 16);
+        ctx.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) / 2, sw, sh, bx, by, boxW, boxH);
+        ctx.restore();
+        textX = left ? boxW + 100 : 40;
+        textW = W - boxW - 160;
+      }
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      bigText(ctx, el("line1").value.toUpperCase(), textX, H * 0.36, textW, 150, el("textColor").value);
+      bigText(ctx, el("line2").value.toUpperCase(), textX, H * 0.62, textW, 150, "#ffd36b");
+      if (el("sticker").value) {
+        ctx.font = "170px serif"; ctx.textAlign = "center";
+        ctx.fillText(el("sticker").value, photo ? (left ? 120 : W - 120) : W - 150, photo ? H - 110 : H - 150);
+      }
+      if (el("logoOn").checked && logo.complete && logo.naturalWidth) {
+        // top-right, unless the picture is there: then bottom-left, so it never covers the picture
+        const lx = photo && !left ? 40 : W - 170, ly = photo && !left ? H - 164 : 24;
+        ctx.save();
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx, ly, 140, 140, 30) : ctx.rect(lx, ly, 140, 140); ctx.clip();
+        ctx.drawImage(logo, lx, ly, 140, 140);
+        ctx.restore();
+      }
+      el("small").getContext("2d").drawImage(c, 0, 0, 336, 188);
+    }
+
+    for (const pair of BACKGROUNDS) {
+      const b = document.createElement("button");
+      b.className = "swatch" + (pair === bg ? " on" : "");
+      b.style.background = "linear-gradient(135deg, " + pair[0] + ", " + pair[1] + ")";
+      b.title = "Background";
+      b.addEventListener("click", function () { bg = pair; for (const o of el("backgrounds").children) o.classList.toggle("on", o === b); draw(); });
+      el("backgrounds").append(b);
+    }
+    for (const id of ["line1", "line2", "textColor", "sticker", "logoOn", "photoSide"]) el(id).addEventListener("input", draw);
+    el("photo").addEventListener("change", function () {
+      const file = el("photo").files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = function () { photo = img; draw(); URL.revokeObjectURL(img.src); };
+      img.src = URL.createObjectURL(file);
+    });
+    el("clearPhoto").addEventListener("click", function () { photo = null; el("photo").value = ""; draw(); });
+    el("downloadBtn").addEventListener("click", function () {
+      const link = document.createElement("a");
+      link.download = (el("line1").value + " " + el("line2").value).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) + "-thumbnail.png";
+      link.href = el("thumb").toDataURL("image/png");
+      document.body.append(link); link.click(); link.remove();
+    });
+    draw();
+  </script>
+</body>
+</html>
