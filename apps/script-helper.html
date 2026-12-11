@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Script Helper</title>
+  <meta name="description" content="Plan a video in 5 boxes (hook, problem, build, test, ending), with a timer that walks you through each part while you record.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .part { border-left: 6px solid var(--purple); }
+    .part-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .part-head strong { flex: 1 1 200px; font-size: 1.1rem; }
+    .part textarea { width: 100%; min-height: 90px; margin-top: 6px; }
+    .part .tip { margin: 4px 0 0; }
+    .totals { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .run { position: fixed; inset: 0; z-index: 50; background: #0f0b2e; color: #fff; display: flex; flex-direction: column; padding: 24px; gap: 14px; }
+    .run h2 { margin: 0; font-size: clamp(1.4rem, 4vw, 2.2rem); }
+    .run .clock { font-size: clamp(3rem, 12vw, 6rem); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+    .run .words { flex: 1; overflow: auto; font-size: clamp(1.2rem, 3.4vw, 2rem); line-height: 1.5; white-space: pre-wrap; }
+    .run .bar { height: 12px; border-radius: 999px; background: rgba(255,255,255,0.15); overflow: hidden; }
+    .run .bar div { height: 100%; background: var(--gold); }
+    .run .late { color: #ff7aa6; }
+    .scripts { display: grid; gap: 6px; }
+    .scripts div { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); padding: 4px 0; }
+    .scripts span { flex: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>📝 Script Helper</h1>
+    <p class="lead">Plan your video in 5 parts. Give each part a time, write what you'll say or show, then press ▶ Record mode: it shows one part at a time with a countdown.</p>
+
+    <section class="card">
+      <div class="row">
+        <label style="flex: 1 1 260px;">Video title <input id="title" maxlength="80" style="width: 100%;" placeholder="e.g. I built a dragon game with Claude"></label>
+        <button class="btn" id="runBtn">▶ Record mode</button>
+        <button class="btn ghost" id="saveBtn">💾 Save script</button>
+        <button class="btn ghost small" id="newBtn">🆕 New script</button>
+      </div>
+      <div class="totals" style="margin-top: 8px;"><strong id="total"></strong><span class="hint" id="words"></span><span class="hint" id="note" role="status"></span></div>
+    </section>
+
+    <div id="parts"></div>
+
+    <section class="card">
+      <strong>💾 Saved scripts</strong>
+      <div class="scripts" id="scripts"></div>
+      <p id="noScripts" class="hint">None yet.</p>
+    </section>
+  </main>
+
+  <div class="run hidden" id="run" role="dialog" aria-label="Record mode">
+    <div class="row" style="justify-content: space-between;">
+      <h2 id="runPart"></h2>
+      <div class="row">
+        <button class="btn ghost small" id="prevBtn" style="color:#fff;">⏮ Back</button>
+        <button class="btn gold small" id="pauseBtn">⏸ Pause</button>
+        <button class="btn ghost small" id="nextBtn" style="color:#fff;">Next ⏭</button>
+        <button class="btn ghost small" id="closeBtn" style="color:#fff;">✖ Done</button>
+      </div>
+    </div>
+    <div class="clock" id="runClock"></div>
+    <div class="bar"><div id="runBar"></div></div>
+    <div class="words" id="runWords"></div>
+    <p class="hint" style="color:#b4abe0;" id="runNext"></p>
+  </div>
+
+  <footer>App Master Apps · saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const PARTS = [
+      { key: "hook", icon: "🪝", name: "Hook", secs: 15, tip: "The first few seconds: show the coolest thing first, or ask a question people want answered." },
+      { key: "problem", icon: "❓", name: "The problem", secs: 30, tip: "What are you making today, and why? What could go wrong?" },
+      { key: "build", icon: "🔨", name: "The build", secs: 180, tip: "Show the steps. Keep it moving: speed up the slow parts." },
+      { key: "test", icon: "🧪", name: "The test", secs: 60, tip: "Try it out! Does it work? Funny fails are great too." },
+      { key: "ending", icon: "🎬", name: "Ending", secs: 20, tip: "What did you learn? Ask for comments and app ideas, and say subscribe!" }
+    ];
+    function blank() { const s = { title: "", parts: {} }; for (const p of PARTS) s.parts[p.key] = { text: "", secs: p.secs }; return s; }
+    function loadCurrent() { try { const v = JSON.parse(localStorage.getItem("amScriptNow") || "null"); if (v && v.parts) return v; } catch (e) { /* new */ } return blank(); }
+    function saveCurrent(s) { try { localStorage.setItem("amScriptNow", JSON.stringify(s)); } catch (e) { /* this visit only */ } }
+    function loadSaved() { try { const v = JSON.parse(localStorage.getItem("amScripts") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+    const clock = function (secs) { secs = Math.max(0, Math.round(secs)); return Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0"); };
+    let script = loadCurrent();
+
+    function totals() {
+      let secs = 0, words = 0;
+      for (const p of PARTS) { secs += Number(script.parts[p.key].secs) || 0; words += (script.parts[p.key].text.match(/\S+/g) || []).length; }
+      el("total").textContent = "⏱️ Video length: " + clock(secs);
+      // people talk about 150 words a minute
+      el("words").textContent = words + " words · about " + clock(words / 150 * 60) + " to say out loud";
+    }
+    function drawParts() {
+      const box = el("parts"); box.textContent = "";
+      el("title").value = script.title || "";
+      for (const p of PARTS) {
+        const part = script.parts[p.key];
+        const card = document.createElement("section"); card.className = "card part";
+        const head = document.createElement("div"); head.className = "part-head";
+        const name = document.createElement("strong"); name.textContent = p.icon + " " + p.name;
+        const secsLabel = document.createElement("label"); secsLabel.className = "hint"; secsLabel.textContent = "seconds ";
+        const secs = document.createElement("input"); secs.type = "number"; secs.min = "5"; secs.max = "1800"; secs.step = "5"; secs.value = part.secs; secs.style.width = "80px";
+        secs.addEventListener("input", function () { part.secs = Math.max(0, Number(secs.value) || 0); saveCurrent(script); totals(); });
+        secsLabel.append(secs);
+        head.append(name, secsLabel);
+        const tip = document.createElement("p"); tip.className = "hint tip"; tip.textContent = "💡 " + p.tip;
+        const text = document.createElement("textarea"); text.maxLength = 4000; text.value = part.text; text.placeholder = "What I'll say or show…";
+        text.setAttribute("aria-label", p.name);
+        text.addEventListener("input", function () { part.text = text.value; saveCurrent(script); totals(); });
+        card.append(head, tip, text);
+        box.append(card);
+      }
+      totals();
+    }
+    el("title").addEventListener("input", function () { script.title = el("title").value; saveCurrent(script); });
+
+    function drawSaved() {
+      const box = el("scripts"); box.textContent = "";
+      const list = loadSaved();
+      el("noScripts").classList.toggle("hidden", list.length > 0);
+      list.forEach(function (s, i) {
+        const row = document.createElement("div");
+        const name = document.createElement("span"); name.textContent = (s.title || "Untitled") + " · " + (s.when || "");
+        const open = document.createElement("button"); open.className = "btn ghost small"; open.textContent = "✏️ Open";
+        open.addEventListener("click", function () { script = JSON.parse(JSON.stringify(s)); delete script.when; saveCurrent(script); drawParts(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+        const del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "🗑";
+        del.addEventListener("click", function () { if (!confirm("Delete this saved script?")) return; const all = loadSaved(); all.splice(i, 1); localStorage.setItem("amScripts", JSON.stringify(all)); drawSaved(); });
+        row.append(name, open, del); box.append(row);
+      });
+    }
+    el("saveBtn").addEventListener("click", function () {
+      const list = loadSaved().filter(function (s) { return (s.title || "") !== (script.title || ""); });   // same title = update it
+      list.unshift(Object.assign(JSON.parse(JSON.stringify(script)), { when: new Date().toLocaleDateString() }));
+      try { localStorage.setItem("amScripts", JSON.stringify(list.slice(0, 50))); el("note").textContent = "💾 Saved."; } catch (e) { el("note").textContent = "⚠️ Couldn't save."; }
+      drawSaved();
+    });
+    el("newBtn").addEventListener("click", function () { if (!confirm("Start a new, empty script? (Save this one first if you want to keep it.)")) return; script = blank(); saveCurrent(script); drawParts(); });
+
+    // ▶ RECORD MODE: one part at a time, big words and a countdown that turns pink when you go over
+    let at = 0, partEnds = 0, leftMs = 0, timer = 0, paused = false;
+    function showPart() {
+      const p = PARTS[at], part = script.parts[p.key];
+      el("runPart").textContent = p.icon + " " + (at + 1) + "/5 · " + p.name;
+      el("runWords").textContent = part.text || "(nothing written for this part: " + p.tip + ")";
+      el("runNext").textContent = at < PARTS.length - 1 ? "Next: " + PARTS[at + 1].icon + " " + PARTS[at + 1].name : "Last part!";
+      leftMs = (Number(part.secs) || 0) * 1000;
+      partEnds = Date.now() + leftMs;
+      paused = false; el("pauseBtn").textContent = "⏸ Pause";
+      tick();
+    }
+    function tick() {
+      const total = (Number(script.parts[PARTS[at].key].secs) || 1) * 1000;
+      const left = paused ? leftMs : partEnds - Date.now();
+      el("runClock").textContent = (left < 0 ? "+" : "") + clock(Math.abs(left) / 1000);
+      el("runClock").classList.toggle("late", left < 0);
+      el("runBar").style.width = Math.min(100, Math.max(0, (1 - left / total) * 100)) + "%";
+    }
+    function openRun() { at = 0; el("run").classList.remove("hidden"); showPart(); clearInterval(timer); timer = setInterval(function () { if (!paused) tick(); }, 200); }
+    function closeRun() { clearInterval(timer); el("run").classList.add("hidden"); }
+    el("runBtn").addEventListener("click", openRun);
+    el("closeBtn").addEventListener("click", closeRun);
+    el("nextBtn").addEventListener("click", function () { if (at < PARTS.length - 1) { at++; showPart(); } else closeRun(); });
+    el("prevBtn").addEventListener("click", function () { if (at > 0) { at--; showPart(); } });
+    el("pauseBtn").addEventListener("click", function () {
+      if (paused) { partEnds = Date.now() + leftMs; paused = false; el("pauseBtn").textContent = "⏸ Pause"; }
+      else { leftMs = partEnds - Date.now(); paused = true; el("pauseBtn").textContent = "▶ Go"; }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (el("run").classList.contains("hidden")) return;
+      if (e.key === "Escape") closeRun();
+      else if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); el("nextBtn").click(); }
+      else if (e.key === "ArrowLeft") el("prevBtn").click();
+    });
+    drawParts();
+    drawSaved();
+  </script>
+</body>
+</html>
