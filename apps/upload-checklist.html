@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Upload Checklist</title>
+  <meta name="description" content="A checklist for every video upload: title, thumbnail, description, tags, and did you say subscribe?">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .group { margin: 10px 0; }
+    .check { display: flex; gap: 10px; align-items: flex-start; padding: 6px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .check input { margin-top: 4px; width: 18px; height: 18px; }
+    .check.done span { text-decoration: line-through; opacity: 0.6; }
+    .progress { height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
+    .progress div { height: 100%; background: linear-gradient(90deg, var(--purple), var(--teal)); transition: width 0.3s; }
+    .counter { font-size: 0.82rem; }
+    textarea { width: 100%; min-height: 110px; }
+    .field { display: grid; gap: 4px; margin: 8px 0; }
+    .field input { width: 100%; }
+    .past { display: grid; gap: 4px; }
+    .past div { border-bottom: 1px solid var(--line); padding: 4px 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>✅ Upload Checklist</h1>
+    <p class="lead">Go down the list before you press Publish on a new video for The App Master. It remembers where you got to.</p>
+
+    <section class="card">
+      <div class="row">
+        <strong id="progressText" style="flex: 1;"></strong>
+        <button class="btn ghost small" id="newVideoBtn">🆕 Start a new video</button>
+      </div>
+      <div class="progress"><div id="progress"></div></div>
+      <div id="groups"></div>
+      <p id="allDone" class="good hidden">🎉 Everything's ticked. Press Publish and go celebrate!</p>
+    </section>
+
+    <section class="card">
+      <strong>✏️ Title, description and tags helper</strong>
+      <label class="field">Title <input id="title" maxlength="100" placeholder="e.g. I built a dragon game with Claude in 10 minutes!">
+        <span class="counter hint" id="titleCount"></span></label>
+      <label class="field">Description <textarea id="desc" maxlength="5000"></textarea>
+        <span class="counter hint" id="descCount"></span></label>
+      <div class="row"><button class="btn ghost small" id="templateBtn">📄 Fill in my usual description</button><button class="btn ghost small" id="copyDesc">📋 Copy description</button></div>
+      <label class="field">Tags (with commas) <input id="tags" maxlength="500" placeholder="coding, claude, app, beginner">
+        <span class="counter hint" id="tagCount"></span></label>
+      <button class="btn ghost small" id="copyTags">📋 Copy tags</button>
+      <p id="copyNote" class="hint" role="status"></p>
+    </section>
+
+    <section class="card">
+      <strong>📼 Videos I've checked</strong>
+      <div class="past" id="past"></div>
+      <p id="noPast" class="hint">Each time you start a new video, the finished one is listed here.</p>
+    </section>
+  </main>
+
+  <footer>App Master Apps · saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const LIST = [
+      ["🎬 Before you upload", ["Watched the whole video once all the way through", "Sound is clear (no loud music over talking)", "Cut the boring parts and long pauses", "Nothing private shows on screen (no passwords, home address or school name)", "The finished app link works"]],
+      ["🖼️ Thumbnail", ["Big, short words (3–4 words max)", "The crown logo or my face is on it", "Easy to read even when it's tiny", "Bright colors that stand out"]],
+      ["✏️ Title and description", ["Title says what happens (under 60 letters is best)", "First line of the description explains the video", "Link to the app is in the description", "Said that it was made with Claude"]],
+      ["🏷️ Settings", ["Added tags", "Picked \"Made for kids\" the right way", "Added an end screen with another video", "Picked a playlist"]],
+      ["📣 Did you…", ["…say \"subscribe\" in the video? 😄", "…ask people to comment their app ideas?", "…thank the people who watch?"]]
+    ];
+    const TEMPLATE = "In this video I build ___ with Claude, step by step.\n\n▶ Try the app: ___\n\nMade by The App Master (with Claude).\n💡 Got an app idea? Tell me in the comments!\n\n#coding #claude #appmaster";
+
+    function load() {
+      try { const v = JSON.parse(localStorage.getItem("amUploadChecklist") || "null"); if (v && typeof v === "object") return v; } catch (e) { /* new */ }
+      return { ticks: {}, title: "", desc: "", tags: "", past: [] };
+    }
+    function save(s) { try { localStorage.setItem("amUploadChecklist", JSON.stringify(s)); } catch (e) { /* this visit only */ } }
+
+    function draw() {
+      const s = load();
+      const box = el("groups");
+      box.textContent = "";
+      let total = 0, done = 0;
+      for (const [title, items] of LIST) {
+        const group = document.createElement("div");
+        group.className = "group";
+        const head = document.createElement("strong");
+        head.textContent = title;
+        group.append(head);
+        for (const item of items) {
+          total++;
+          const ticked = !!s.ticks[item];
+          if (ticked) done++;
+          const row = document.createElement("label");
+          row.className = "check" + (ticked ? " done" : "");
+          const box2 = document.createElement("input");
+          box2.type = "checkbox"; box2.checked = ticked;
+          box2.addEventListener("change", function () { const all = load(); all.ticks[item] = box2.checked; save(all); draw(); });
+          const text = document.createElement("span");
+          text.textContent = item;
+          row.append(box2, text);
+          group.append(row);
+        }
+        box.append(group);
+      }
+      el("progress").style.width = (done / total * 100) + "%";
+      el("progressText").textContent = done + " of " + total + " done";
+      el("allDone").classList.toggle("hidden", done !== total);
+      const past = el("past");
+      past.textContent = "";
+      el("noPast").classList.toggle("hidden", s.past.length > 0);
+      for (const p of s.past.slice(0, 20)) { const row = document.createElement("div"); row.textContent = p.when + " · " + p.title + " (" + p.done + ")"; past.append(row); }
+    }
+    function counters() {
+      const t = el("title").value.length;
+      el("titleCount").textContent = t + " / 100 letters" + (t > 60 ? " · a bit long: the end may get cut off" : t ? " · good length" : "");
+      el("descCount").textContent = el("desc").value.length + " / 5000 letters";
+      const tagText = el("tags").value;
+      el("tagCount").textContent = tagText.length + " / 500 letters · " + tagText.split(",").filter(function (x) { return x.trim(); }).length + " tags";
+    }
+    for (const id of ["title", "desc", "tags"]) {
+      el(id).addEventListener("input", function () { const s = load(); s[id] = el(id).value; save(s); counters(); });
+    }
+    el("templateBtn").addEventListener("click", function () {
+      if (el("desc").value.trim() && !confirm("Replace what's in the description box?")) return;
+      el("desc").value = TEMPLATE;
+      const s = load(); s.desc = TEMPLATE; save(s); counters();
+    });
+    function copy(text, what) {
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { el("copyNote").textContent = "📋 Copied the " + what + "."; }, function () { el("copyNote").textContent = "Couldn't copy: select it and copy it by hand."; });
+    }
+    el("copyDesc").addEventListener("click", function () { copy(el("desc").value, "description"); });
+    el("copyTags").addEventListener("click", function () { copy(el("tags").value, "tags"); });
+    el("newVideoBtn").addEventListener("click", function () {
+      const s = load();
+      const done = Object.values(s.ticks).filter(Boolean).length;
+      if (done || s.title) {
+        if (!confirm("Start a new video? This one goes to the list below and the boxes are cleared.")) return;
+        s.past.unshift({ when: new Date().toLocaleDateString(), title: s.title || "A video", done: done + (done === 1 ? " tick" : " ticks") });
+      }
+      s.ticks = {}; s.title = ""; s.desc = ""; s.tags = "";
+      save(s);
+      el("title").value = ""; el("desc").value = ""; el("tags").value = "";
+      counters(); draw();
+    });
+    const start = load();
+    el("title").value = start.title || ""; el("desc").value = start.desc || ""; el("tags").value = start.tags || "";
+    counters();
+    draw();
+  </script>
+</body>
+</html>
