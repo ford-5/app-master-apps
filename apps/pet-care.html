@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pet Care Chart</title>
+  <meta name="description" content="Who fed the pet? A daily chart for feeding, water and walks, plus vet visits, for the whole family.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .pets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pets .btn.on { background: var(--gold); color: #2a1a00; }
+    .today { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-top: 10px; }
+    .job { border: 2px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; background: var(--card); cursor: pointer; font: inherit; color: var(--ink); }
+    .job .icon { font-size: 2rem; display: block; }
+    .job.done { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 16%, var(--card)); }
+    .job .who { font-size: 0.82rem; color: var(--soft); display: block; min-height: 1.2em; }
+    .week { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+    .week th, .week td { border: 1px solid var(--line); padding: 4px; text-align: center; }
+    .week td.yes { background: color-mix(in srgb, var(--teal) 25%, transparent); }
+    .vets { display: grid; gap: 4px; }
+    .vets div { display: flex; gap: 8px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+    .vets span { flex: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🐶 Pet Care Chart</h1>
+    <p class="lead">Tap a job when it's done, and pick who did it. No more "did anyone feed the dog?"</p>
+
+    <section class="card">
+      <div class="row">
+        <div class="pets" id="pets" style="flex: 1;"></div>
+        <input id="newPet" maxlength="20" placeholder="Pet's name" style="width: 130px;" aria-label="New pet's name">
+        <select id="newKind" aria-label="Kind of pet"><option>🐶</option><option>🐱</option><option>🐰</option><option>🐹</option><option>🐦</option><option>🐠</option><option>🐢</option><option>🦎</option></select>
+        <button class="btn ghost small" id="addPet">➕ Add pet</button>
+      </div>
+      <div class="row" style="margin-top: 8px;">
+        <label class="hint">Who's doing it? <select id="who"></select></label>
+        <input id="newPerson" maxlength="16" placeholder="Add a name" style="width: 120px;" aria-label="Add a family member">
+        <button class="btn ghost small" id="addPerson">➕</button>
+      </div>
+      <h2 class="section-title" id="todayTitle"></h2>
+      <div class="today" id="today"></div>
+      <p class="good" id="allDone" role="status"></p>
+    </section>
+
+    <section class="card">
+      <strong>📅 This week</strong>
+      <table class="week" id="week"></table>
+      <p class="hint" id="streak"></p>
+    </section>
+
+    <section class="card">
+      <strong>🩺 Vet visits and notes</strong>
+      <div class="row" style="margin-top: 6px;">
+        <input id="vetDate" type="date" aria-label="Date">
+        <input id="vetNote" maxlength="80" placeholder="e.g. shots, nail trim, next visit in March" style="flex: 1 1 220px;" aria-label="Note">
+        <button class="btn ghost small" id="addVet">➕ Add</button>
+      </div>
+      <div class="vets" id="vets"></div>
+    </section>
+  </main>
+
+  <footer>App Master Apps · saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const JOBS = [["breakfast", "🍽️", "Breakfast"], ["dinner", "🍲", "Dinner"], ["water", "💧", "Fresh water"], ["walk", "🦮", "Walk / play"], ["clean", "🧹", "Clean up"]];
+    const dayKey = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    function load() {
+      try { const v = JSON.parse(localStorage.getItem("amPetCare") || "null"); if (v && Array.isArray(v.pets)) return v; } catch (e) { /* new */ }
+      return { pets: [{ name: "Biscuit", kind: "🐶" }], people: ["Me"], current: 0, log: {}, vets: {} };
+    }
+    function save(s) { try { localStorage.setItem("amPetCare", JSON.stringify(s)); } catch (e) { /* this visit only */ } }
+    let state = load();
+    const petName = function () { const p = state.pets[state.current]; return p ? p.name : ""; };
+    const logFor = function (day) { const k = petName() + "|" + day; state.log[k] = state.log[k] || {}; return state.log[k]; };
+
+    function draw() {
+      // pets
+      el("pets").textContent = "";
+      state.pets.forEach(function (p, i) {
+        const b = document.createElement("button"); b.className = "btn ghost small" + (i === state.current ? " on" : ""); b.textContent = p.kind + " " + p.name;
+        b.addEventListener("click", function () { state.current = i; save(state); draw(); });
+        b.addEventListener("contextmenu", function (e) { e.preventDefault(); if (state.pets.length > 1 && confirm("Remove " + p.name + " from the chart?")) { state.pets.splice(i, 1); state.current = 0; save(state); draw(); } });
+        el("pets").append(b);
+      });
+      // people
+      const who = el("who"), keep = who.value;
+      who.textContent = "";
+      for (const p of state.people) who.append(new Option(p, p));
+      if (state.people.includes(keep)) who.value = keep;
+      // today's jobs
+      const pet = state.pets[state.current] || { name: "", kind: "" };
+      const today = logFor(dayKey(new Date()));
+      el("todayTitle").textContent = pet.kind + " " + pet.name + "'s jobs today";
+      el("today").textContent = "";
+      let done = 0;
+      for (const [key, icon, name] of JOBS) {
+        const entry = today[key];
+        if (entry) done++;
+        const b = document.createElement("button"); b.className = "job" + (entry ? " done" : "");
+        const i = document.createElement("span"); i.className = "icon"; i.textContent = entry ? "✅" : icon;
+        const n = document.createElement("strong"); n.textContent = name;
+        const w = document.createElement("span"); w.className = "who"; w.textContent = entry ? entry.who + " at " + entry.time : "tap when it's done";
+        b.append(i, n, w);
+        b.addEventListener("click", function () {
+          const t = logFor(dayKey(new Date()));
+          if (t[key]) { if (!confirm("Untick " + name + "?")) return; delete t[key]; }
+          else t[key] = { who: el("who").value || "Someone", time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) };
+          save(state); draw();
+        });
+        el("today").append(b);
+      }
+      el("allDone").textContent = done === JOBS.length ? "🎉 Every job is done today. " + pet.name + " is a happy " + (pet.kind || "pet") + "!" : "";
+      // the week
+      const table = el("week"); table.textContent = "";
+      const days = [];
+      for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+      const head = document.createElement("tr"); head.append(document.createElement("th"));
+      for (const d of days) { const th = document.createElement("th"); th.textContent = d.toLocaleDateString([], { weekday: "short" }); head.append(th); }
+      table.append(head);
+      for (const [key, icon, name] of JOBS) {
+        const row = document.createElement("tr");
+        const label = document.createElement("th"); label.textContent = icon + " " + name; label.style.textAlign = "left"; row.append(label);
+        for (const d of days) {
+          const entry = (state.log[petName() + "|" + dayKey(d)] || {})[key];
+          const td = document.createElement("td"); td.className = entry ? "yes" : ""; td.textContent = entry ? entry.who.slice(0, 1).toUpperCase() : "";
+          td.title = entry ? entry.who + " at " + entry.time : "";
+          row.append(td);
+        }
+        table.append(row);
+      }
+      // streak: days in a row (counting back from yesterday or today) with every job done
+      let streak = 0;
+      for (let i = 0; i < 365; i++) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const log = state.log[petName() + "|" + dayKey(d)] || {};
+        const full = JOBS.every(function (j) { return log[j[0]]; });
+        if (full) streak++; else if (i > 0) break;
+      }
+      el("streak").textContent = streak ? "🔥 " + streak + " day" + (streak > 1 ? "s" : "") + " in a row with every job done!" : "Do every job today to start a streak 🔥";
+      // vet visits
+      const list = (state.vets[petName()] || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+      el("vets").textContent = "";
+      list.forEach(function (v) {
+        const row = document.createElement("div");
+        const text = document.createElement("span"); text.textContent = (v.date ? new Date(v.date + "T12:00").toLocaleDateString() : "") + " · " + v.note;
+        const del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "🗑";
+        del.addEventListener("click", function () { const all = state.vets[petName()]; all.splice(all.indexOf(v), 1); save(state); draw(); });
+        row.append(text, del); el("vets").append(row);
+      });
+    }
+    el("addPet").addEventListener("click", function () {
+      const name = el("newPet").value.trim().slice(0, 20); if (!name) return;
+      state.pets.push({ name: name, kind: el("newKind").value }); state.current = state.pets.length - 1; el("newPet").value = ""; save(state); draw();
+    });
+    el("addPerson").addEventListener("click", function () {
+      const name = el("newPerson").value.trim().slice(0, 16); if (!name || state.people.includes(name)) return;
+      state.people.push(name); el("newPerson").value = ""; save(state); draw(); el("who").value = name;
+    });
+    el("addVet").addEventListener("click", function () {
+      const note = el("vetNote").value.trim().slice(0, 80); if (!note) return;
+      (state.vets[petName()] = state.vets[petName()] || []).push({ date: el("vetDate").value, note: note });
+      el("vetNote").value = ""; save(state); draw();
+    });
+    draw();
+  </script>
+</body>
+</html>
