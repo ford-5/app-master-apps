@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Night Planner</title>
+  <meta name="description" content="Plan a board game night: pick the game, who's coming, who brings which snack, and keep score.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+    .chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--card); }
+    .chip button { border: 0; background: none; cursor: pointer; color: var(--soft); }
+    .chip.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+    .snack { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+    .snack span { flex: 1; }
+    .score { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .score th, .score td { border: 1px solid var(--line); padding: 4px; text-align: center; }
+    .score input { width: 60px; text-align: center; }
+    .score tr.total td { font-weight: 800; }
+    .score td.win { background: color-mix(in srgb, var(--gold) 35%, transparent); }
+    .past div { border-bottom: 1px solid var(--line); padding: 4px 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>♟️ Game Night Planner</h1>
+    <p class="lead">Plan the night, then keep score while you play. When it's over, save it and see who's won the most.</p>
+
+    <section class="card">
+      <div class="row">
+        <label>📅 When <input type="datetime-local" id="when"></label>
+        <label>📍 Where <input id="where" maxlength="40" placeholder="e.g. my house"></label>
+      </div>
+      <h2 class="section-title">🎲 Which game?</h2>
+      <div class="chips" id="games"></div>
+      <div class="row"><input id="newGame" maxlength="30" placeholder="Add a game you own"><button class="btn ghost small" id="addGame">➕</button><button class="btn ghost small" id="pickGame">🎲 Pick one for us</button></div>
+
+      <h2 class="section-title">🙋 Who's coming?</h2>
+      <div class="chips" id="people"></div>
+      <div class="row"><input id="newPerson" maxlength="16" placeholder="Name"><button class="btn ghost small" id="addPerson">➕</button></div>
+
+      <h2 class="section-title">🍿 Snacks</h2>
+      <div id="snacks"></div>
+      <div class="row"><input id="newSnack" maxlength="30" placeholder="e.g. popcorn"><select id="snackWho"></select><button class="btn ghost small" id="addSnack">➕</button></div>
+    </section>
+
+    <section class="card">
+      <div class="row"><strong style="flex: 1;" id="scoreTitle">🏆 Score sheet</strong><button class="btn ghost small" id="addRound">➕ Round</button></div>
+      <table class="score" id="score"></table>
+      <p class="good" id="leader" role="status"></p>
+      <div class="row"><button class="btn" id="finishBtn">🏁 Save tonight's game</button><button class="btn ghost small" id="clearScores">🧹 Clear scores</button></div>
+    </section>
+
+    <section class="card">
+      <strong>📒 Past game nights</strong>
+      <p class="hint" id="champs"></p>
+      <div class="past" id="past"></div>
+    </section>
+  </main>
+
+  <footer>App Master Apps · saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    function load() {
+      try { const v = JSON.parse(localStorage.getItem("amGameNight") || "null"); if (v && Array.isArray(v.games)) return v; } catch (e) { /* new */ }
+      return { games: ["Chess", "Uno", "Checkers", "Dragon Table"], game: "Uno", people: ["Me"], snacks: [], rounds: [[]], when: "", where: "", past: [] };
+    }
+    function save() { try { localStorage.setItem("amGameNight", JSON.stringify(s)); } catch (e) { /* this visit only */ } }
+    let s = load();
+
+    function chips(box, list, current, onPick, onRemove) {
+      box.textContent = "";
+      list.forEach(function (name, i) {
+        const c = document.createElement("span"); c.className = "chip" + (name === current ? " on" : "");
+        const label = document.createElement(onPick ? "button" : "span");
+        if (onPick) { label.style.cssText = "border:0;background:none;cursor:pointer;font:inherit;color:inherit;"; label.addEventListener("click", function () { onPick(name); }); }
+        label.textContent = name;
+        const x = document.createElement("button"); x.textContent = "✕"; x.title = "Remove";
+        x.addEventListener("click", function () { onRemove(i); });
+        c.append(label, x); box.append(c);
+      });
+    }
+    function totals() { return s.people.map(function (p, i) { return s.rounds.reduce(function (sum, r) { return sum + (Number(r[i]) || 0); }, 0); }); }
+    function draw() {
+      el("when").value = s.when || ""; el("where").value = s.where || "";
+      chips(el("games"), s.games, s.game, function (g) { s.game = g; save(); draw(); }, function (i) { s.games.splice(i, 1); save(); draw(); });
+      chips(el("people"), s.people, null, null, function (i) { s.people.splice(i, 1); s.rounds.forEach(function (r) { r.splice(i, 1); }); save(); draw(); });
+      // snacks
+      const who = el("snackWho"); who.textContent = ""; who.append(new Option("who brings it?", ""));
+      for (const p of s.people) who.append(new Option(p, p));
+      el("snacks").textContent = "";
+      s.snacks.forEach(function (sn, i) {
+        const row = document.createElement("div"); row.className = "snack";
+        const t = document.createElement("span"); t.textContent = "🍿 " + sn.what + (sn.who ? " · " + sn.who + " brings it" : " · nobody yet!");
+        const x = document.createElement("button"); x.className = "btn ghost small"; x.textContent = "✕";
+        x.addEventListener("click", function () { s.snacks.splice(i, 1); save(); draw(); });
+        row.append(t, x); el("snacks").append(row);
+      });
+      // score sheet: a row per round, a column per player
+      el("scoreTitle").textContent = "🏆 Score sheet" + (s.game ? " · " + s.game : "");
+      const table = el("score"); table.textContent = "";
+      const head = document.createElement("tr"); const corner = document.createElement("th"); corner.textContent = "Round"; head.append(corner);
+      for (const p of s.people) { const th = document.createElement("th"); th.textContent = p; head.append(th); }
+      table.append(head);
+      s.rounds.forEach(function (r, ri) {
+        const tr = document.createElement("tr"); const n = document.createElement("th"); n.textContent = ri + 1; tr.append(n);
+        s.people.forEach(function (p, pi) {
+          const td = document.createElement("td"); const box = document.createElement("input"); box.type = "number"; box.value = r[pi] === undefined ? "" : r[pi];
+          box.setAttribute("aria-label", p + " round " + (ri + 1));
+          box.addEventListener("input", function () { r[pi] = box.value === "" ? undefined : Number(box.value); save(); drawTotals(); });
+          td.append(box); tr.append(td);
+        });
+        table.append(tr);
+      });
+      const tot = document.createElement("tr"); tot.className = "total"; tot.id = "totalRow";
+      table.append(tot);
+      drawTotals();
+      // past nights and the all-time champion
+      el("past").textContent = "";
+      const wins = {};
+      for (const n of s.past) { for (const w of n.winners) wins[w] = (wins[w] || 0) + 1; const row = document.createElement("div"); row.textContent = n.date + " · " + n.game + " · 🏆 " + n.winners.join(" & ") + " (" + n.score + ")"; el("past").append(row); }
+      const best = Object.keys(wins).sort(function (a, b) { return wins[b] - wins[a]; });
+      el("champs").textContent = best.length ? "👑 Most wins: " + best.slice(0, 3).map(function (w) { return w + " (" + wins[w] + ")"; }).join(", ") : "No games saved yet.";
+    }
+    function drawTotals() {
+      const row = el("totalRow"); row.textContent = "";
+      const t = totals(), top = Math.max.apply(null, t.concat([-Infinity]));
+      const label = document.createElement("td"); label.textContent = "Total"; row.append(label);
+      t.forEach(function (v) { const td = document.createElement("td"); td.textContent = v; if (v === top && v !== 0) td.className = "win"; row.append(td); });
+      const leaders = s.people.filter(function (p, i) { return t[i] === top; });
+      el("leader").textContent = top > 0 ? (leaders.length > 1 ? "🤝 Tied: " + leaders.join(" & ") : "👑 " + leaders[0] + " is winning with " + top + "!") : "";
+    }
+    el("when").addEventListener("change", function () { s.when = el("when").value; save(); });
+    el("where").addEventListener("input", function () { s.where = el("where").value.slice(0, 40); save(); });
+    el("addGame").addEventListener("click", function () { const g = el("newGame").value.trim().slice(0, 30); if (g && !s.games.includes(g)) { s.games.push(g); s.game = g; } el("newGame").value = ""; save(); draw(); });
+    el("pickGame").addEventListener("click", function () { if (s.games.length) { s.game = s.games[Math.floor(Math.random() * s.games.length)]; save(); draw(); } });
+    el("addPerson").addEventListener("click", function () { const p = el("newPerson").value.trim().slice(0, 16); if (p && !s.people.includes(p)) s.people.push(p); el("newPerson").value = ""; save(); draw(); });
+    el("addSnack").addEventListener("click", function () { const w = el("newSnack").value.trim().slice(0, 30); if (!w) return; s.snacks.push({ what: w, who: el("snackWho").value }); el("newSnack").value = ""; save(); draw(); });
+    el("addRound").addEventListener("click", function () { s.rounds.push([]); save(); draw(); });
+    el("clearScores").addEventListener("click", function () { if (confirm("Clear all the scores?")) { s.rounds = [[]]; save(); draw(); } });
+    el("finishBtn").addEventListener("click", function () {
+      const t = totals(), top = Math.max.apply(null, t.concat([-Infinity]));
+      if (!(top > 0)) { el("leader").textContent = "Add some scores first!"; return; }
+      s.past.unshift({ date: new Date().toLocaleDateString(), game: s.game || "a game", winners: s.people.filter(function (p, i) { return t[i] === top; }), score: top });
+      s.past = s.past.slice(0, 100);
+      s.rounds = [[]];
+      save(); draw();
+      el("leader").textContent = "🏁 Saved! Ready for the next game.";
+    });
+    draw();
+  </script>
+</body>
+</html>
