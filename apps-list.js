@@ -48,7 +48,7 @@ const APPS = [
   [34, "💬", "Comic Maker", "A game night becomes a 4-panel comic", "creator"],
   [35, "🏷️", "Name Forge", "✅ Now in Dragon Table: GM screen → 🎭 Name maker (with ⭐ kept names)", "dt", "https://ford-5.github.io/dragon-table/dm.html"],
   [36, "♟️", "Board Game Night Planner", "Game, guests, snacks and a score sheet", "home", "apps/game-night-planner.html"],
-  [37, "🎲", "Story Dice Studio", "Roll picture dice and tell a story", "creator"],
+  [37, "🎲", "Story Dice Studio", "Roll picture dice, tell a story with every picture, save the best ones", "creator", "apps/story-dice.html"],
   [38, "✅", "YouTube Upload Checklist", "Title, thumbnail, tags, and \"did you say subscribe?\"", "creator", "apps/upload-checklist.html"],
   [39, "🧩", "Map to Tiles", "Which dungeon tiles to print for your battle map", "pf"],
   [40, "📦", "Game Night Print Kit", "Everything to print for one adventure", "pf"],

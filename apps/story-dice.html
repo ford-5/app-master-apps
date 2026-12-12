@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Story Dice Studio</title>
+  <meta name="description" content="Roll picture dice and tell a story that uses every picture. A timer, story starters, and a place to save your best stories.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .dice { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 12px 0; }
+    .die { aspect-ratio: 1; border-radius: 18px; border: 3px solid var(--line); background: var(--card); box-shadow: var(--shadow);
+           display: grid; place-items: center; font-size: 3.2rem; cursor: pointer; position: relative; user-select: none; padding: 0; }
+    .die.locked { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold); }
+    .die.locked::after { content: "🔒"; position: absolute; top: 4px; right: 6px; font-size: 1rem; }
+    .die.used { opacity: 0.4; }
+    .die .word { position: absolute; bottom: 4px; left: 0; right: 0; font-size: 0.72rem; font-weight: 700; color: var(--soft); }
+    .die.rolling { animation: tumble 0.6s ease-out; }
+    @keyframes tumble { 0% { transform: rotate(0) scale(0.6); } 40% { transform: rotate(200deg) scale(1.1); } 100% { transform: rotate(360deg) scale(1); } }
+    .starter { font-size: 1.3rem; font-weight: 700; font-style: italic; margin: 6px 0; }
+    .timer { font-size: 2.4rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .timer.low { color: var(--pink); }
+    #story { width: 100%; min-height: 120px; box-sizing: border-box; }
+    .saved li { margin: 8px 0; }
+    .saved .faces { font-size: 1.3rem; }
+    body.big .dice { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    body.big .die { font-size: 5.5rem; }
+    body.big .starter { font-size: 2rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🎲 Story Dice Studio</h1>
+    <p class="lead">Roll the picture dice, then tell a story that uses every picture. Tap a die when you've used it in your story. Hold a die (🔒) to keep it when you roll again.</p>
+
+    <section class="card">
+      <div class="row">
+        <label class="hint">Dice <select id="howMany"><option>3</option><option>6</option><option selected>9</option></select></label>
+        <label class="hint">Kind of story <select id="kind"><option value="adventure">⚔️ Adventure</option><option value="funny">😂 Funny</option><option value="spooky">👻 Spooky (not too scary)</option><option value="space">🚀 Space</option><option value="any">🎲 Any</option></select></label>
+        <button class="btn gold" id="rollBtn">🎲 Roll the dice</button>
+        <label class="hint"><input type="checkbox" id="holdMode"> 🔒 Tap to hold instead</label>
+        <button class="btn small ghost" id="bigBtn" title="Big pictures, for a video or for the whole family to see">📺 Big mode</button>
+      </div>
+      <div class="dice" id="dice"></div>
+      <p class="starter" id="starter"></p>
+      <div class="row">
+        <span class="timer" id="timer">1:00</span>
+        <button class="btn small" id="timerBtn">⏱️ Start the story timer</button>
+        <select id="timerLen" aria-label="Timer length"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select>
+        <span class="hint" id="usedText"></span>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top: 12px;">
+      <h2 style="margin-top: 0;">✍️ Write it down (if you want)</h2>
+      <input id="title" maxlength="50" placeholder="Story title" aria-label="Story title" style="width: 100%; box-sizing: border-box; margin-bottom: 6px;">
+      <textarea id="story" maxlength="3000" placeholder="Once upon a time…" aria-label="Your story"></textarea>
+      <div class="row">
+        <button class="btn" id="saveBtn">💾 Save this story</button>
+        <button class="btn ghost" id="copyBtn">📋 Copy (for a video description)</button>
+      </div>
+      <p class="hint" id="note" role="status"></p>
+    </section>
+
+    <section class="card" style="margin-top: 12px;">
+      <h2 style="margin-top: 0;">📚 My stories</h2>
+      <ul class="saved" id="saved"></ul>
+    </section>
+  </main>
+
+  <footer>App Master Apps · your stories stay in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    // Picture faces, with a word so everyone agrees what the picture is. Each kind has its own set, "any" mixes them all.
+    const FACES = {
+      adventure: [["🐉", "dragon"], ["🗝️", "key"], ["🏰", "castle"], ["🗺️", "map"], ["⚔️", "swords"], ["🧙", "wizard"], ["🌋", "volcano"], ["💎", "gem"], ["🛡️", "shield"], ["🌲", "forest"], ["🐺", "wolf"], ["🧭", "compass"], ["⛵", "boat"], ["🏹", "bow"], ["👑", "crown"], ["🕯️", "candle"], ["🌉", "bridge"], ["🦉", "owl"]],
+      funny: [["🦆", "duck"], ["🧀", "cheese"], ["🩳", "shorts"], ["🍝", "spaghetti"], ["🤡", "clown"], ["🐔", "chicken"], ["🛁", "bathtub"], ["🎺", "trumpet"], ["🥒", "pickle"], ["🦖", "dinosaur"], ["🧦", "sock"], ["🍌", "banana"], ["🐐", "goat"], ["🎩", "top hat"], ["🛹", "skateboard"], ["🥞", "pancakes"], ["🦙", "llama"], ["🪠", "plunger"]],
+      spooky: [["👻", "ghost"], ["🦇", "bat"], ["🎃", "pumpkin"], ["🕸️", "web"], ["🌕", "full moon"], ["🏚️", "old house"], ["🕰️", "clock"], ["🐈‍⬛", "black cat"], ["🔦", "flashlight"], ["🪞", "mirror"], ["🗝️", "old key"], ["🌫️", "fog"], ["🦉", "owl"], ["📜", "letter"], ["🕯️", "candle"], ["🧟", "zombie"], ["🚪", "door"], ["🌳", "tree"]],
+      space: [["🚀", "rocket"], ["👽", "alien"], ["🪐", "planet"], ["🌠", "shooting star"], ["🛸", "flying saucer"], ["🤖", "robot"], ["🌑", "moon"], ["☄️", "comet"], ["🛰️", "satellite"], ["🔭", "telescope"], ["👩‍🚀", "astronaut"], ["🌌", "galaxy"], ["⚡", "power"], ["🍕", "space pizza"], ["🐙", "space octopus"], ["🧪", "goo"], ["🎛️", "controls"], ["🌞", "sun"]]
+    };
+    const STARTERS = {
+      adventure: ["Long ago, in a land far away…", "The map was older than anyone in the village…", "Nobody had ever come back from the mountain, until today…", "It all started with a knock at the castle gate…"],
+      funny: ["This is the story of the worst birthday party ever…", "Nobody expected the duck to be in charge…", "It was a normal Tuesday, until the cheese started talking…", "Grandma said, \"Whatever you do, don't open that box.\" So of course…"],
+      spooky: ["The old house on the hill had one light on…", "Every night at midnight, the clock struck thirteen…", "The fog rolled in, and with it came a whisper…", "Something was scratching at the window. Tap. Tap. Tap…"],
+      space: ["Captain's log, day 412…", "The signal came from a planet that wasn't on any map…", "Our rocket had exactly one problem…", "The aliens landed in the school playground…"]
+    };
+    let dice = [], timer = null, timeLeft = 0;
+    function pool() {   // "any" mixes every set; a picture that's in two sets only counts once
+      const k = el("kind").value, seen = new Set();
+      return (k === "any" ? [].concat(FACES.adventure, FACES.funny, FACES.spooky, FACES.space) : FACES[k]).filter(function (f) { if (seen.has(f[0])) return false; seen.add(f[0]); return true; });
+    }
+    function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+
+    function roll() {
+      const n = Number(el("howMany").value), faces = pool();
+      const keep = dice.filter(function (d) { return d.locked; }).slice(0, n);
+      const taken = new Set(keep.map(function (d) { return d.face[0]; }));
+      const fresh = faces.filter(function (f) { return !taken.has(f[0]); }).sort(function () { return Math.random() - 0.5; });
+      dice = keep.map(function (d) { return { face: d.face, locked: true, used: false, rolled: false }; });
+      while (dice.length < n && fresh.length) dice.push({ face: fresh.pop(), locked: false, used: false, rolled: true });
+      const kind = el("kind").value;
+      el("starter").textContent = "💬 " + pick(STARTERS[kind === "any" ? pick(["adventure", "funny", "spooky", "space"]) : kind]);
+      draw();
+    }
+    function draw() {
+      const box = el("dice"); box.textContent = "";
+      dice.forEach(function (d, i) {
+        const b = document.createElement("button");
+        b.className = "die" + (d.locked ? " locked" : "") + (d.used ? " used" : "") + (d.rolled ? " rolling" : "");
+        b.textContent = d.face[0];
+        b.title = d.face[1];
+        b.setAttribute("aria-label", d.face[1] + (d.used ? ", used" : "") + (d.locked ? ", held" : ""));
+        const w = document.createElement("span"); w.className = "word"; w.textContent = d.face[1];
+        b.append(w);
+        b.addEventListener("click", function () {
+          if (el("holdMode").checked) d.locked = !d.locked; else d.used = !d.used;
+          d.rolled = false; draw();
+        });
+        box.append(b);
+        d.rolled = false;
+      });
+      const used = dice.filter(function (d) { return d.used; }).length;
+      el("usedText").textContent = dice.length ? (used === dice.length ? "🌟 You used every picture!" : "Used " + used + " of " + dice.length) : "";
+    }
+
+    function showTime() {
+      el("timer").textContent = Math.floor(timeLeft / 60) + ":" + String(timeLeft % 60).padStart(2, "0");
+      el("timer").classList.toggle("low", timeLeft <= 10 && timer !== null);
+    }
+    el("timerBtn").addEventListener("click", function () {
+      if (timer) { clearInterval(timer); timer = null; el("timerBtn").textContent = "⏱️ Start the story timer"; showTime(); return; }
+      timeLeft = Number(el("timerLen").value); showTime();
+      el("timerBtn").textContent = "⏹ Stop";
+      timer = setInterval(function () {
+        timeLeft--; showTime();
+        if (timeLeft <= 0) { clearInterval(timer); timer = null; el("timerBtn").textContent = "⏱️ Start the story timer"; el("timer").textContent = "⏰ The end!"; }
+      }, 1000);
+    });
+    el("timerLen").addEventListener("change", function () { if (!timer) { timeLeft = Number(this.value); showTime(); } });
+
+    // ---- saving stories ----
+    function load() { try { const v = JSON.parse(localStorage.getItem("amStoryDice") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+    function store(list) { try { localStorage.setItem("amStoryDice", JSON.stringify(list.slice(0, 60))); return true; } catch (e) { return false; } }
+    function textOf(s) { return (s.title ? s.title + "\n" : "") + s.faces.join(" ") + "\n\n" + s.story; }
+    function drawSaved() {
+      const list = load(), box = el("saved"); box.textContent = "";
+      if (!list.length) { box.innerHTML = '<li class="hint">No stories saved yet.</li>'; return; }
+      list.forEach(function (s, i) {
+        const li = document.createElement("li");
+        const head = document.createElement("div");
+        head.innerHTML = '<strong></strong> <span class="faces"></span> <span class="hint"></span>';
+        head.querySelector("strong").textContent = s.title || "Untitled story";
+        head.querySelector(".faces").textContent = s.faces.join(" ");
+        head.querySelector(".hint").textContent = s.when;
+        const body = document.createElement("p"); body.className = "hint"; body.style.whiteSpace = "pre-line";
+        body.textContent = s.story.length > 240 ? s.story.slice(0, 240) + "…" : s.story;
+        const open = document.createElement("button"); open.className = "btn small ghost"; open.textContent = "📖 Open";
+        open.addEventListener("click", function () { el("title").value = s.title; el("story").value = s.story; dice = s.faces.map(function (f) { return { face: [f, ""], locked: false, used: true }; }); draw(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+        const del = document.createElement("button"); del.className = "btn small ghost"; del.textContent = "🗑";
+        del.addEventListener("click", function () { if (!confirm("Delete \"" + (s.title || "this story") + "\"?")) return; const l = load(); l.splice(i, 1); store(l); drawSaved(); });
+        li.append(head, body, open, del);
+        box.append(li);
+      });
+    }
+    el("saveBtn").addEventListener("click", function () {
+      const story = el("story").value.trim();
+      if (!story) { el("note").textContent = "✍️ Write a little of the story first."; return; }
+      const list = load();
+      list.unshift({ title: el("title").value.trim(), story: story, faces: dice.map(function (d) { return d.face[0]; }), when: new Date().toLocaleDateString() });
+      el("note").textContent = store(list) ? "💾 Saved!" : "Couldn't save in this browser.";
+      drawSaved();
+    });
+    el("copyBtn").addEventListener("click", function () {
+      const text = textOf({ title: el("title").value.trim(), story: el("story").value.trim(), faces: dice.map(function (d) { return d.face[0]; }) });
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { el("note").textContent = "📋 Copied!"; }, function () { el("note").textContent = "Couldn't copy: select the story and copy it."; });
+    });
+    el("bigBtn").addEventListener("click", function () { document.body.classList.toggle("big"); this.textContent = document.body.classList.contains("big") ? "📺 Normal size" : "📺 Big mode"; });
+    el("rollBtn").addEventListener("click", roll);
+    el("kind").addEventListener("change", function () { dice.forEach(function (d) { d.locked = false; }); roll(); });
+    el("howMany").addEventListener("change", roll);
+
+    timeLeft = 60; showTime(); roll(); drawSaved();
+  </script>
+</body>
+</html>
