@@ -46,7 +46,7 @@ const APPS = [
   [32, "💰", "Gold Splitter", "✅ Now in Dragon Table: GM screen → 🏦 Party treasury → ⚖️ Share out the gold", "dt", "https://ford-5.github.io/dragon-table/dm.html"],
   [33, "🧹", "Chore Quest Party", "Chores earn gold that hires treats", "home"],
   [34, "💬", "Comic Maker", "A game night becomes a 4-panel comic", "creator"],
-  [35, "🏷️", "Name Forge", "Names for heroes, towns, dragons, shops and pets", "dt", "apps/name-forge.html"],
+  [35, "🏷️", "Name Forge", "✅ Now in Dragon Table: GM screen → 🎭 Name maker (with ⭐ kept names)", "dt", "https://ford-5.github.io/dragon-table/dm.html"],
   [36, "♟️", "Board Game Night Planner", "Game, guests, snacks and a score sheet", "home", "apps/game-night-planner.html"],
   [37, "🎲", "Story Dice Studio", "Roll picture dice and tell a story", "creator"],
   [38, "✅", "YouTube Upload Checklist", "Title, thumbnail, tags, and \"did you say subscribe?\"", "creator", "apps/upload-checklist.html"],
