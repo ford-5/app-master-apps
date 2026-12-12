@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monster Cards</title>
+  <meta name="description" content="A card battle with monsters: play monsters into three lanes, use fire, water and leaf to beat the computer, and win new cards for your collection.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .table { background: radial-gradient(ellipse at center, #2f6b4f, #163a2b); border-radius: 22px; padding: 12px; color: #fff; box-shadow: var(--shadow); }
+    .hero-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 800; padding: 4px 8px; }
+    .hp { font-size: 1.3rem; }
+    .hp.hit { animation: shake 0.4s; color: #ff8080; }
+    .lanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
+    .slot { min-height: 150px; border: 2px dashed rgba(255,255,255,0.35); border-radius: 14px; display: grid; place-items: center; }
+    .slot.can { border-color: var(--gold); background: rgba(255,180,61,0.15); cursor: pointer; }
+    .card { width: 112px; min-height: 146px; border-radius: 14px; background: #fffaf0; color: #1d1640; border: 3px solid #555; padding: 6px; box-sizing: border-box; text-align: center; position: relative; user-select: none; display: flex; flex-direction: column; align-items: center; font-size: 0.8rem; }
+    .card .face { font-size: 2.4rem; line-height: 1.2; }
+    .card .name { font-weight: 800; font-size: 0.82rem; }
+    .card .cost { position: absolute; top: -8px; left: -8px; background: #3e8fd6; color: #fff; border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; font-weight: 900; }
+    .card .stats { display: flex; justify-content: space-between; width: 100%; font-weight: 900; margin-top: auto; }
+    .card .text { font-size: 0.7rem; color: #5d5683; }
+    .card.fire { border-color: #e2483d; } .card.water { border-color: #3e8fd6; } .card.leaf { border-color: #3cb36b; } .card.spell { border-color: #a35dff; background: #f6f0ff; }
+    .card.pick { box-shadow: 0 0 0 4px var(--gold); transform: translateY(-8px); }
+    .card.cant { opacity: 0.5; }
+    .card.target { box-shadow: 0 0 0 4px #ff5a5a; cursor: crosshair; }
+    .card.attack { animation: lunge 0.35s; }
+    .card.hurt { animation: shake 0.4s; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+    @keyframes lunge { 50% { transform: translateY(var(--lunge, -20px)) scale(1.06); } }
+    .hand { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; min-height: 160px; }
+    .hand .card { cursor: pointer; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 10px; }
+    .energy { font-size: 1.2rem; font-weight: 800; }
+    .log { font-weight: 700; min-height: 1.4em; text-align: center; }
+    .collection { display: flex; flex-wrap: wrap; gap: 8px; }
+    .collection .card { transform: scale(0.85); margin: -8px; }
+    .enemy-hand { opacity: 0.8; }
+    .vs { text-align: center; font-size: 0.85rem; opacity: 0.85; }
+    .table .btn.ghost { color: #fff; border-color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.08); }
+    @media (max-width: 480px) { .card { width: 92px; min-height: 128px; } .card .face { font-size: 1.9rem; } .lanes { gap: 5px; } .slot { min-height: 132px; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🃏 Monster Cards</h1>
+    <p class="lead">Play monsters into the three lanes. At the end of your turn each of your monsters attacks the monster across from it, or the other wizard if the lane is empty. 🔥 beats 🌿, 🌿 beats 💧, 💧 beats 🔥 (double damage!). Get the other wizard to 0 to win a new card.</p>
+
+    <div class="table">
+      <div class="hero-bar"><span>🧌 Grumbleguts the computer · 🃏 <span id="aiHand">0</span> cards</span><span class="hp" id="aiHp">❤️ 20</span></div>
+      <div class="lanes" id="aiLanes"></div>
+      <p class="vs">⚔️</p>
+      <div class="lanes" id="myLanes"></div>
+      <div class="hero-bar"><span>🧙 You</span><span class="hp" id="myHp">❤️ 20</span></div>
+      <p class="log" id="log" role="status"></p>
+      <div class="controls">
+        <span class="energy" id="energy"></span>
+        <span>
+          <button class="btn" id="endTurn">⏭️ End turn (attack!)</button>
+          <button class="btn ghost" id="newGame">🔄 New game</button>
+        </span>
+      </div>
+      <div class="hand" id="hand"></div>
+    </div>
+
+    <section class="card" style="margin-top: 14px;">
+      <h2 style="margin-top: 0;">📚 My cards (<span id="colCount">0</span>) · 🏆 <span id="wins">0</span> wins</h2>
+      <p class="hint">Your deck is every card you own. Win a game and you get a new card! How hard: <select id="level"><option value="easy">😊 Easy</option><option value="normal" selected>😐 Normal</option><option value="hard">😈 Hard</option></select></p>
+      <div class="collection" id="collection"></div>
+    </section>
+  </main>
+
+  <footer>App Master Apps · your cards stay on this device</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    // 🃏 ALL THE CARDS: cost (energy), attack, health, element, and maybe a special power
+    const CARDS = {
+      imp:      { face: "😈", name: "Fire Imp", el: "fire", cost: 1, atk: 2, hp: 2 },
+      newt:     { face: "🦎", name: "Ember Newt", el: "fire", cost: 2, atk: 3, hp: 3 },
+      phoenix:  { face: "🐦‍🔥", name: "Phoenix", el: "fire", cost: 4, atk: 4, hp: 4, power: "double", text: "⚡ Attacks twice" },
+      dragon:   { face: "🐉", name: "Red Dragon", el: "fire", cost: 6, atk: 6, hp: 8 },
+      golem:    { face: "🌋", name: "Lava Golem", el: "fire", cost: 5, atk: 4, hp: 7, power: "tough", text: "🛡️ Takes 1 less" },
+      frog:     { face: "🐸", name: "Puddle Frog", el: "water", cost: 1, atk: 1, hp: 3 },
+      crab:     { face: "🦀", name: "Snap Crab", el: "water", cost: 2, atk: 2, hp: 4, power: "tough", text: "🛡️ Takes 1 less" },
+      shark:    { face: "🦈", name: "Reef Shark", el: "water", cost: 3, atk: 4, hp: 3 },
+      octo:     { face: "🐙", name: "Ink Octopus", el: "water", cost: 4, atk: 2, hp: 5, power: "double", text: "⚡ Attacks twice" },
+      kraken:   { face: "🦑", name: "Kraken", el: "water", cost: 6, atk: 5, hp: 9 },
+      sprout:   { face: "🌱", name: "Sprout", el: "leaf", cost: 1, atk: 1, hp: 2, power: "grow", text: "🌱 +1 attack each turn" },
+      bunny:    { face: "🐰", name: "Moss Bunny", el: "leaf", cost: 2, atk: 2, hp: 3, power: "double", text: "⚡ Attacks twice" },
+      ent:      { face: "🌳", name: "Old Treant", el: "leaf", cost: 5, atk: 3, hp: 9, power: "tough", text: "🛡️ Takes 1 less" },
+      wolf:     { face: "🐺", name: "Thorn Wolf", el: "leaf", cost: 3, atk: 3, hp: 4 },
+      wyrm:     { face: "🐲", name: "Green Wyrm", el: "leaf", cost: 6, atk: 6, hp: 7 },
+      goblin:   { face: "👺", name: "Goblin", el: "none", cost: 1, atk: 2, hp: 1 },
+      skeleton: { face: "💀", name: "Skeleton", el: "none", cost: 2, atk: 2, hp: 2, power: "tough", text: "🛡️ Takes 1 less" },
+      knight:   { face: "🤺", name: "Knight", el: "none", cost: 3, atk: 3, hp: 5 },
+      ogre:     { face: "🧌", name: "Ogre", el: "none", cost: 4, atk: 5, hp: 5 },
+      unicorn:  { face: "🦄", name: "Unicorn", el: "none", cost: 4, atk: 3, hp: 4, power: "heal", text: "💖 Heals you 2 a turn" },
+      fireball: { face: "☄️", name: "Fireball", el: "spell", cost: 2, spell: "bolt", text: "4 damage to a monster or wizard" },
+      potion:   { face: "🧪", name: "Potion", el: "spell", cost: 1, spell: "heal", text: "You heal 5" },
+      storm:    { face: "⛈️", name: "Storm", el: "spell", cost: 3, spell: "storm", text: "2 damage to every enemy monster" },
+      shield:   { face: "🛡️", name: "Big Shield", el: "spell", cost: 1, spell: "buff", text: "Your monster gets +3 health" }
+    };
+    const STARTER = ["imp", "newt", "frog", "crab", "shark", "sprout", "bunny", "wolf", "goblin", "skeleton", "knight", "ogre", "fireball", "potion", "shield"];
+    const ICON = { fire: "🔥", water: "💧", leaf: "🌿", none: "", spell: "✨" };
+    const BEATS = { fire: "leaf", leaf: "water", water: "fire" };
+
+    function loadSave() { try { const s = JSON.parse(localStorage.getItem("amMonsterCards") || "null"); if (s && Array.isArray(s.cards) && s.cards.every(function (c) { return CARDS[c]; })) return s; } catch (e) { /* new player */ } return { cards: STARTER.slice(), wins: 0, losses: 0 }; }
+    let save = loadSave();
+    function store() { try { localStorage.setItem("amMonsterCards", JSON.stringify(save)); } catch (e) { /* full */ } }
+
+    function shuffle(list) { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }
+    function aiDeck() {
+      const level = el("level").value, ids = Object.keys(CARDS);
+      const size = 15, maxCost = level === "easy" ? 2 : level === "hard" ? 6 : 4;
+      const pool = ids.filter(function (id) { return CARDS[id].cost <= maxCost; });
+      const deck = []; while (deck.length < size) deck.push(pool[Math.floor(Math.random() * pool.length)]);
+      return shuffle(deck);
+    }
+    function monster(id) { const c = CARDS[id]; return { id: id, atk: c.atk, hp: c.hp, max: c.hp }; }
+
+    let game, picked = null, busy = false;
+    function newGame() {
+      game = { turn: 1, me: { hp: 20, deck: shuffle(save.cards.slice()), hand: [], lanes: [null, null, null], energy: 1 },
+               ai: { hp: el("level").value === "easy" ? 15 : el("level").value === "hard" ? 25 : 20, deck: aiDeck(), hand: [], lanes: [null, null, null], energy: 0 }, over: false };
+      for (let i = 0; i < 4; i++) { draw(game.me); draw(game.ai); }
+      picked = null; busy = false;
+      say("Your turn! Tap a card, then tap one of your lanes.");
+      drawAll();
+    }
+    function draw(side) { if (side.deck.length && side.hand.length < 7) side.hand.push(side.deck.shift()); }
+    function say(text) { el("log").textContent = text; }
+
+    // 🎨 DRAWING THE TABLE
+    function cardEl(id, mon) {
+      const c = CARDS[id], d = document.createElement("div");
+      d.className = "card " + c.el;
+      d.innerHTML = '<span class="cost"></span><span class="face"></span><span class="name"></span><span class="text"></span><span class="stats"><span></span><span></span></span>';
+      d.querySelector(".cost").textContent = c.cost;
+      d.querySelector(".face").textContent = c.face;
+      d.querySelector(".name").textContent = (ICON[c.el] ? ICON[c.el] + " " : "") + c.name;
+      d.querySelector(".text").textContent = c.text || "";
+      const st = d.querySelectorAll(".stats span");
+      if (c.spell) { st[0].textContent = ""; st[1].textContent = ""; }
+      else { st[0].textContent = "⚔️" + (mon ? mon.atk : c.atk); st[1].textContent = "❤️" + (mon ? mon.hp : c.hp); }
+      return d;
+    }
+    function drawAll() {
+      const g = game;
+      el("aiHp").textContent = "❤️ " + Math.max(0, g.ai.hp); el("myHp").textContent = "❤️ " + Math.max(0, g.me.hp);
+      el("aiHand").textContent = g.ai.hand.length;
+      el("energy").textContent = "⚡ " + g.me.energy + " energy · 🂠 " + g.me.deck.length + " left in deck";
+      for (const [box, side, mine] of [["aiLanes", g.ai, false], ["myLanes", g.me, true]]) {
+        el(box).textContent = "";
+        side.lanes.forEach(function (m, i) {
+          const slot = document.createElement("div"); slot.className = "slot"; slot.dataset.lane = i;
+          if (m) { const c = cardEl(m.id, m); c.dataset.lane = i; slot.append(c); if (!mine && picked !== null && CARDS[g.me.hand[picked]].spell === "bolt") c.classList.add("target"); if (mine && picked !== null && CARDS[g.me.hand[picked]].spell === "buff") c.classList.add("target"); }
+          else if (mine && picked !== null && !CARDS[g.me.hand[picked]].spell) slot.classList.add("can");
+          slot.addEventListener("click", function () { tapLane(mine, i); });
+          el(box).append(slot);
+        });
+      }
+      el("hand").textContent = "";
+      g.me.hand.forEach(function (id, i) {
+        const c = cardEl(id); if (CARDS[id].cost > g.me.energy) c.classList.add("cant"); if (picked === i) c.classList.add("pick");
+        c.addEventListener("click", function () { tapCard(i); });
+        el("hand").append(c);
+      });
+      el("endTurn").disabled = busy || g.over;
+      el("aiHp").classList.toggle("target", picked !== null && CARDS[g.me.hand[picked]].spell === "bolt");
+      drawCollection();
+    }
+    function drawCollection() {
+      el("colCount").textContent = save.cards.length; el("wins").textContent = save.wins;
+      const box = el("collection"); box.textContent = "";
+      const counts = {}; for (const id of save.cards) counts[id] = (counts[id] || 0) + 1;
+      Object.keys(counts).sort(function (a, b) { return CARDS[a].cost - CARDS[b].cost; }).forEach(function (id) {
+        const c = cardEl(id); if (counts[id] > 1) c.querySelector(".name").textContent += " ×" + counts[id]; box.append(c);
+      });
+    }
+
+    // 🖐️ YOUR MOVES
+    function tapCard(i) {
+      if (busy || game.over) return;
+      const id = game.me.hand[i], c = CARDS[id];
+      if (c.cost > game.me.energy) { say("Not enough ⚡ energy for " + c.name + " (it costs " + c.cost + ")."); return; }
+      if (c.spell === "heal") { game.me.hp = Math.min(25, game.me.hp + 5); spend(i); say("🧪 You drink the potion: +5 health!"); return drawAll(); }
+      if (c.spell === "storm") { spend(i); hitAll(game.ai, 2); say("⛈️ Storm! Every enemy monster takes 2."); return drawAll(); }
+      picked = picked === i ? null : i;
+      say(picked === null ? "" : c.spell === "bolt" ? "☄️ Tap an enemy monster, or the computer's ❤️, to throw it." : c.spell === "buff" ? "🛡️ Tap one of your monsters." : "Tap an empty lane on your side.");
+      drawAll();
+    }
+    function spend(i) { game.me.energy -= CARDS[game.me.hand[i]].cost; game.me.hand.splice(i, 1); picked = null; }
+    function tapLane(mine, lane) {
+      if (busy || game.over || picked === null) return;
+      const c = CARDS[game.me.hand[picked]];
+      if (!c.spell && mine && !game.me.lanes[lane]) { game.me.lanes[lane] = monster(game.me.hand[picked]); say("You play " + c.name + "!"); spend(picked); }
+      else if (c.spell === "bolt" && !mine && game.ai.lanes[lane]) { const m = game.ai.lanes[lane]; spend(picked); damage(game.ai, lane, 4); say("☄️ Fireball hits " + CARDS[m.id].name + "!"); }
+      else if (c.spell === "buff" && mine && game.me.lanes[lane]) { const m = game.me.lanes[lane]; m.hp += 3; m.max += 3; spend(picked); say("🛡️ " + CARDS[m.id].name + " gets +3 health."); }
+      drawAll(); checkEnd();
+    }
+    el("aiHp").addEventListener("click", function () {
+      if (busy || game.over || picked === null || CARDS[game.me.hand[picked]].spell !== "bolt") return;
+      spend(picked); game.ai.hp -= 4; say("☄️ Fireball hits Grumbleguts for 4!"); flash("aiHp"); drawAll(); checkEnd();
+    });
+
+    function damage(side, lane, amount) {
+      const m = side.lanes[lane]; if (!m) return;
+      if (CARDS[m.id].power === "tough") amount = Math.max(0, amount - 1);
+      m.hp -= amount;
+      if (m.hp <= 0) side.lanes[lane] = null;
+    }
+    function hitAll(side, n) { for (let i = 0; i < 3; i++) damage(side, i, n); }
+    function flash(id) { el(id).classList.remove("hit"); void el(id).offsetWidth; el(id).classList.add("hit"); }
+    const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+    // ⚔️ ATTACKS: each monster on the attacking side hits the lane across (or the wizard)
+    async function attack(from, to, fromBox, toBox, toHp) {
+      for (let lane = 0; lane < 3; lane++) {
+        const m = from.lanes[lane]; if (!m) continue;
+        const c = CARDS[m.id];
+        if (c.power === "grow") m.atk++;
+        if (c.power === "heal") from.hp = Math.min(25, from.hp + 2);
+        const times = c.power === "double" ? 2 : 1;
+        for (let t = 0; t < times && from.lanes[lane]; t++) {
+          const card = el(fromBox).children[lane].querySelector(".card");
+          if (card) { card.style.setProperty("--lunge", fromBox === "myLanes" ? "-20px" : "20px"); card.classList.remove("attack"); void card.offsetWidth; card.classList.add("attack"); }
+          await wait(320);
+          const target = to.lanes[lane];
+          if (target) {
+            let dmg = m.atk;
+            const tel = CARDS[target.id].el;
+            if (BEATS[c.el] === tel) dmg *= 2; else if (BEATS[tel] === c.el) dmg = Math.ceil(dmg / 2);
+            damage(to, lane, dmg);
+          } else { to.hp -= m.atk; flash(toHp); }
+          drawAll();
+          if (to.hp <= 0) return;
+        }
+      }
+    }
+
+    // 🧌 THE COMPUTER'S TURN: plays the strongest cards it can afford, then attacks
+    async function aiTurn() {
+      const ai = game.ai, level = el("level").value;
+      ai.energy = Math.min(game.turn, 6) + (level === "hard" ? 1 : 0); draw(ai);
+      let played = true;
+      while (played) {
+        played = false;
+        const options = ai.hand.map(function (id, i) { return { id: id, i: i, c: CARDS[id] }; }).filter(function (o) { return o.c.cost <= ai.energy; }).sort(function (a, b) { return b.c.cost - a.c.cost; });
+        for (const o of options) {
+          if (o.c.spell === "heal" && ai.hp > 14) continue;
+          if (o.c.spell === "storm" && game.me.lanes.filter(Boolean).length < 2) continue;
+          if (o.c.spell === "buff" && !ai.lanes.some(Boolean)) continue;
+          if (!o.c.spell) {
+            const free = [0, 1, 2].filter(function (l) { return !ai.lanes[l]; });
+            if (!free.length) continue;
+            // the best lane: one facing an enemy it beats, else one facing an enemy, else any
+            const lane = free.find(function (l) { const e = game.me.lanes[l]; return e && BEATS[o.c.el] === CARDS[e.id].el; }) ?? (level !== "easy" ? free.find(function (l) { return game.me.lanes[l]; }) : undefined) ?? free[0];
+            ai.lanes[lane] = monster(o.id); say("🧌 Grumbleguts plays " + o.c.name + "!");
+          } else if (o.c.spell === "bolt") {
+            const lane = [0, 1, 2].filter(function (l) { return game.me.lanes[l]; }).sort(function (a, b) { return game.me.lanes[b].atk - game.me.lanes[a].atk; })[0];
+            if (lane !== undefined) { damage(game.me, lane, 4); say("🧌 Grumbleguts throws a fireball at your monster!"); } else { game.me.hp -= 4; flash("myHp"); say("🧌 Grumbleguts throws a fireball at you!"); }
+          } else if (o.c.spell === "heal") { ai.hp = Math.min(25, ai.hp + 5); say("🧌 Grumbleguts drinks a potion."); }
+          else if (o.c.spell === "storm") { hitAll(game.me, 2); say("🧌 Grumbleguts calls a storm!"); }
+          else if (o.c.spell === "buff") { const m = ai.lanes.find(Boolean); m.hp += 3; m.max += 3; say("🧌 Grumbleguts shields a monster."); }
+          ai.energy -= o.c.cost; ai.hand.splice(o.i, 1); played = true;
+          drawAll(); await wait(700);
+          break;
+        }
+      }
+      if (checkEnd()) return;
+      say("🧌 Grumbleguts attacks!");
+      await attack(ai, game.me, "aiLanes", "myLanes", "myHp");
+      if (checkEnd()) return;
+      game.turn++;
+      game.me.energy = Math.min(game.turn, 6); draw(game.me);
+      busy = false;
+      say("Your turn! You have " + game.me.energy + " ⚡ energy.");
+      drawAll();
+    }
+    el("endTurn").addEventListener("click", async function () {
+      if (busy || game.over) return;
+      busy = true; picked = null; drawAll();
+      say("⚔️ Your monsters attack!");
+      await attack(game.me, game.ai, "myLanes", "aiLanes", "aiHp");
+      if (checkEnd()) return;
+      await wait(500);
+      aiTurn();
+    });
+
+    function checkEnd() {
+      if (game.over) return true;
+      const aiOut = game.ai.hp <= 0, meOut = game.me.hp <= 0;
+      if (!aiOut && !meOut) return false;
+      game.over = true; busy = false;
+      if (aiOut) {
+        const pool = Object.keys(CARDS).filter(function (id) { return save.cards.filter(function (c) { return c === id; }).length < 2; });
+        const prize = pool[Math.floor(Math.random() * pool.length)] || "dragon";
+        save.cards.push(prize); save.wins++; store();
+        say("🏆 You win! New card: " + CARDS[prize].face + " " + CARDS[prize].name + "! Press 🔄 New game to play again.");
+      } else { save.losses = (save.losses || 0) + 1; store(); say("💀 Grumbleguts wins this time… Press 🔄 New game to try again!"); }
+      drawAll();
+      return true;
+    }
+    el("newGame").addEventListener("click", function () { if (!game.over && game.turn > 1 && !confirm("Start a new game? This one ends.")) return; newGame(); });
+    el("level").addEventListener("change", newGame);
+    newGame();
+  </script>
+</body>
+</html>

@@ -28,7 +28,7 @@ const APPS = [
   [14, "📈", "Subscriber Goal Tracker", "A dragon that grows toward your goal", "creator", "apps/subscriber-goal.html"],
   [15, "📜", "Teleprompter", "Your script scrolls while you record", "creator", "apps/teleprompter.html"],
   [16, "🏃", "Dungeon Dash", "Run through rooms, grab coins, dodge spikes and fireballs", "arcade", "apps/dungeon-dash.html"],
-  [17, "🃏", "Monster Cards", "A card-battle game with monsters", "arcade"],
+  [17, "🃏", "Monster Cards", "A card battle with fire, water and leaf monsters against the computer. Win to get new cards", "arcade", "apps/monster-cards.html"],
   [18, "🌉", "Riddle Bridge", "Answer the troll's riddles to cross", "arcade", "apps/riddle-bridge.html"],
   [19, "🧗", "Tower Parkour 2", "Parkour with levels you design", "arcade"],
   [20, "🐲", "Pet Dragon", "Hatch an egg and raise your dragon over real days: feed, play, bathe, teach tricks, buy hats", "arcade", "apps/pet-dragon.html"],
