@@ -52,7 +52,7 @@ const APPS = [
   [38, "✅", "YouTube Upload Checklist", "Title, thumbnail, tags, and \"did you say subscribe?\"", "creator", "apps/upload-checklist.html"],
   [39, "🧩", "Map to Tiles", "Which dungeon tiles to print for your battle map", "pf"],
   [40, "📦", "Game Night Print Kit", "Everything to print for one adventure", "pf"],
-  [41, "🗃️", "Box & Insert Maker", "A box with a slot for every dice, card and mini", "pf"],
+  [41, "🗃️", "Box & Insert Maker", "✅ In Print Forge: 📷 Photo & makers → 🗃️ Make a box with slots", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
   [42, "📺", "Table Screen", "✅ In Dragon Table: GM screen → 📺 Table Screen (big turn order for a TV)", "dt", "https://ford-5.github.io/dragon-table/table.html"],
   [43, "📜", "Prop Maker", "✅ Now in Dragon Table: wanted posters, treasure maps, letters and shop signs to print", "dt", "https://ford-5.github.io/dragon-table/props.html"],
   [44, "🏅", "Medal Forge", "✅ Now in Print Forge: 📷 Photo & makers → 🏅 Or make a medal", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
