@@ -27,7 +27,7 @@ const APPS = [
   [13, "📝", "Script Helper", "Plan a video in 5 boxes, with timers", "creator", "apps/script-helper.html"],
   [14, "📈", "Subscriber Goal Tracker", "A dragon that grows toward your goal", "creator", "apps/subscriber-goal.html"],
   [15, "📜", "Teleprompter", "Your script scrolls while you record", "creator", "apps/teleprompter.html"],
-  [16, "🏃", "Dungeon Dash", "Run through rooms and dodge traps", "arcade"],
+  [16, "🏃", "Dungeon Dash", "Run through rooms, grab coins, dodge spikes and fireballs", "arcade", "apps/dungeon-dash.html"],
   [17, "🃏", "Monster Cards", "A card-battle game with monsters", "arcade"],
   [18, "🌉", "Riddle Bridge", "Answer the troll's riddles to cross", "arcade", "apps/riddle-bridge.html"],
   [19, "🧗", "Tower Parkour 2", "Parkour with levels you design", "arcade"],

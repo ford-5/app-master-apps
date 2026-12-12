@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Dungeon Dash</title>
+  <meta name="description" content="Run through dungeon rooms, grab the coins and dodge the spikes and fireballs. How many rooms can you clear?">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .game { max-width: 720px; margin: 0 auto; text-align: center; }
+    .hud { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-weight: 800; font-size: 1.1rem; margin: 6px 0; }
+    #board { width: 100%; height: auto; border-radius: 14px; box-shadow: var(--shadow); background: #241b3d; display: block; touch-action: none; }
+    .wrap { position: relative; }
+    .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(15, 11, 46, 0.78); border-radius: 14px; color: #fff; padding: 16px; }
+    .overlay h2 { margin: 0 0 6px; font-size: 2rem; }
+    .overlay p { margin: 4px 0 12px; }
+    .pad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 56px); gap: 6px; justify-content: center; margin: 10px auto 0; }
+    .pad button { font-size: 1.6rem; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; touch-action: manipulation; }
+    .pad .up { grid-column: 2; }
+    .pad .left { grid-column: 1; grid-row: 2; }
+    .pad .down { grid-column: 2; grid-row: 2; }
+    .pad .right { grid-column: 3; grid-row: 2; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; font-size: 0.9rem; color: var(--soft); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main class="game">
+    <h1>🏃 Dungeon Dash</h1>
+    <div class="hud" aria-live="polite">
+      <span id="hearts">❤️❤️❤️</span>
+      <span id="roomText">Room 1</span>
+      <span id="coinText">🪙 0</span>
+      <span id="bestText">🏆 0</span>
+    </div>
+    <div class="wrap">
+      <canvas id="board" width="780" height="540" aria-label="The dungeon room"></canvas>
+      <div class="overlay" id="overlay">
+        <div>
+          <h2 id="ovTitle">🏃 Dungeon Dash</h2>
+          <p id="ovText">Get to the 🚪 door without getting hurt. Grab 🪙 coins on the way!<br>Spikes pop up and down, and 🔥 fireballs fly back and forth.</p>
+          <button class="btn gold" id="startBtn">▶ Start</button>
+        </div>
+      </div>
+    </div>
+    <div class="pad" aria-label="Move buttons">
+      <button class="up" data-dir="up" aria-label="Up">⬆️</button>
+      <button class="left" data-dir="left" aria-label="Left">⬅️</button>
+      <button class="down" data-dir="down" aria-label="Down">⬇️</button>
+      <button class="right" data-dir="right" aria-label="Right">➡️</button>
+    </div>
+    <div class="legend">
+      <span>⌨️ Arrow keys or W A S D</span><span>📱 Buttons or swipe</span><span>⏸ P to pause</span>
+    </div>
+  </main>
+
+  <footer>App Master Apps · an original game, no sounds</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const W = 13, H = 9, CELL = 60;
+    const canvas = el("board"), pen = canvas.getContext("2d");
+    let room = 1, coins = 0, hearts = 3, best = 0, playing = false, paused = false;
+    let grid = [], spikes = [], fires = [], gold = [], door = null, hero = null, hurtUntil = 0, startTime = 0, last = 0;
+    try { best = Number(localStorage.getItem("amDungeonDashBest")) || 0; } catch (e) { best = 0; }
+
+    // ---- making a room: walls around the edge, some pillars, traps that get harder room by room ----
+    function shuffle(list) { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }
+    function canReach(fromX, fromY, toX, toY) {
+      const seen = new Set([fromX + "," + fromY]), queue = [[fromX, fromY]];
+      while (queue.length) {
+        const [x, y] = queue.shift();
+        if (x === toX && y === toY) return true;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy, k = nx + "," + ny;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(k) || grid[ny][nx] === 1) continue;
+          seen.add(k); queue.push([nx, ny]);
+        }
+      }
+      return false;
+    }
+    function makeRoom() {
+      for (let tries = 0; tries < 200; tries++) {
+        grid = [];
+        for (let y = 0; y < H; y++) { grid.push([]); for (let x = 0; x < W; x++) grid[y].push(x === 0 || y === 0 || x === W - 1 || y === H - 1 ? 1 : 0); }
+        const startY = 1 + Math.floor(Math.random() * (H - 2)), doorY = 1 + Math.floor(Math.random() * (H - 2));
+        hero = { x: 1, y: startY };
+        door = { x: W - 1, y: doorY };
+        grid[doorY][W - 1] = 2;   // the door is in the right-hand wall
+        const pillars = Math.min(6 + room, 18);
+        const free = [];
+        for (let y = 1; y < H - 1; y++) for (let x = 2; x < W - 2; x++) free.push([x, y]);
+        shuffle(free);
+        for (let i = 0; i < pillars; i++) grid[free[i][1]][free[i][0]] = 1;
+        if (!canReach(hero.x, hero.y, door.x, door.y)) continue;
+        const open = free.slice(pillars).filter(function (p) { return Math.abs(p[0] - hero.x) + Math.abs(p[1] - hero.y) > 2; });
+        shuffle(open);
+        const spikeCount = Math.min(3 + room, 16);
+        spikes = open.slice(0, spikeCount).map(function (p, i) { return { x: p[0], y: p[1], phase: Math.random() * 2 }; });
+        gold = open.slice(spikeCount, spikeCount + 3 + Math.min(room, 4)).map(function (p) { return { x: p[0], y: p[1] }; });
+        // fireballs fly along a row or column and bounce off walls and pillars
+        fires = [];
+        const fireCount = Math.min(Math.floor((room + 1) / 2), 6), speed = Math.min(2.2 + room * 0.35, 6.5);
+        for (let i = 0; i < fireCount; i++) {
+          const across = Math.random() < 0.5;
+          const spot = open[open.length - 1 - i];
+          if (!spot || (across && spot[1] === hero.y)) continue;
+          fires.push({ x: spot[0], y: spot[1], dx: across ? (Math.random() < 0.5 ? 1 : -1) : 0, dy: across ? 0 : (Math.random() < 0.5 ? 1 : -1), speed: speed });
+        }
+        return;
+      }
+    }
+
+    // ---- moving the hero ----
+    function move(dir) {
+      if (!playing || paused) return;
+      const step = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir];
+      if (!step) return;
+      const nx = hero.x + step[0], ny = hero.y + step[1];
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || grid[ny][nx] === 1) return;
+      hero.x = nx; hero.y = ny;
+      const coin = gold.findIndex(function (g) { return g.x === nx && g.y === ny; });
+      if (coin >= 0) { gold.splice(coin, 1); coins++; }
+      if (nx === door.x && ny === door.y) { room++; if (room % 3 === 1 && hearts < 5) hearts++; makeRoom(); }
+      hud();
+    }
+    function spikeUp(s, t) { return ((t / 1000 + s.phase) % 2) < 0.9; }   // up for 0.9 s out of every 2 s
+    function hurt(now) {
+      if (now < hurtUntil) return;
+      hearts--; hurtUntil = now + 1200; hud();
+      if (hearts <= 0) gameOver();
+    }
+
+    // ---- the game clock ----
+    function tick(now) {
+      if (!playing) return;
+      const dt = Math.min((now - (last || now)) / 1000, 0.05); last = now;
+      if (!paused) {
+        for (const f of fires) {
+          const nx = f.x + f.dx * f.speed * dt, ny = f.y + f.dy * f.speed * dt;
+          const cx = Math.round(nx + f.dx * 0.45), cy = Math.round(ny + f.dy * 0.45);
+          if (cx <= 0 || cy <= 0 || cx >= W - 1 || cy >= H - 1 || grid[cy][cx] === 1) { f.dx = -f.dx; f.dy = -f.dy; }
+          else { f.x = nx; f.y = ny; }
+        }
+        const t = now - startTime;
+        if (spikes.some(function (s) { return s.x === hero.x && s.y === hero.y && spikeUp(s, t); })) hurt(now);
+        if (fires.some(function (f) { return Math.abs(f.x - hero.x) < 0.6 && Math.abs(f.y - hero.y) < 0.6; })) hurt(now);
+      }
+      draw(now);
+      if (playing) requestAnimationFrame(tick);
+    }
+
+    function emoji(text, x, y, size) { pen.font = size + "px 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillText(text, x * CELL + CELL / 2, y * CELL + CELL / 2 + 2); }
+    function draw(now) {
+      const t = now - startTime;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const v = grid[y][x];
+        pen.fillStyle = v === 1 ? ((x + y) % 2 ? "#4a3f6b" : "#544875") : ((x + y) % 2 ? "#2d2350" : "#33295a");
+        pen.fillRect(x * CELL, y * CELL, CELL, CELL);
+        if (v === 1) { pen.strokeStyle = "#2a2145"; pen.lineWidth = 2; pen.strokeRect(x * CELL + 3, y * CELL + 3, CELL - 6, CELL - 6); }
+      }
+      emoji("🚪", door.x, door.y, 44);
+      for (const s of spikes) {
+        if (spikeUp(s, t)) {
+          pen.fillStyle = "#e0457b";
+          for (let i = 0; i < 3; i++) { const bx = s.x * CELL + 10 + i * 14; pen.beginPath(); pen.moveTo(bx, s.y * CELL + 48); pen.lineTo(bx + 7, s.y * CELL + 14); pen.lineTo(bx + 14, s.y * CELL + 48); pen.fill(); }
+        } else {
+          pen.fillStyle = "#6b5a99";
+          for (let i = 0; i < 3; i++) { pen.beginPath(); pen.arc(s.x * CELL + 17 + i * 13, s.y * CELL + 40, 3, 0, Math.PI * 2); pen.fill(); }
+        }
+      }
+      for (const g of gold) emoji("🪙", g.x, g.y, 34);
+      for (const f of fires) emoji("🔥", f.x, f.y, 38);
+      const blink = now < hurtUntil && Math.floor(now / 100) % 2;
+      if (!blink) emoji("🧙", hero.x, hero.y, 42);
+      if (paused) { pen.fillStyle = "rgba(15,11,46,0.6)"; pen.fillRect(0, 0, canvas.width, canvas.height); pen.fillStyle = "#fff"; pen.font = "bold 48px sans-serif"; pen.textAlign = "center"; pen.fillText("⏸ Paused", canvas.width / 2, canvas.height / 2); }
+    }
+
+    function hud() {
+      el("hearts").textContent = hearts > 0 ? "❤️".repeat(hearts) : "💔";
+      el("roomText").textContent = "Room " + room;
+      el("coinText").textContent = "🪙 " + coins;
+      el("bestText").textContent = "🏆 " + best;
+    }
+    function score() { return (room - 1) * 10 + coins; }
+    function start() {
+      room = 1; coins = 0; hearts = 3; hurtUntil = 0; paused = false;
+      makeRoom(); hud();
+      el("overlay").classList.add("hidden");
+      playing = true; startTime = performance.now(); last = 0;
+      requestAnimationFrame(tick);
+    }
+    function gameOver() {
+      playing = false;
+      const s = score(), newBest = s > best;
+      if (newBest) { best = s; try { localStorage.setItem("amDungeonDashBest", String(best)); } catch (e) { /* fine */ } }
+      el("ovTitle").textContent = newBest ? "🏆 New best!" : "💀 Game over";
+      el("ovText").textContent = "You cleared " + (room - 1) + " room" + (room - 1 === 1 ? "" : "s") + " and grabbed " + coins + " coin" + (coins === 1 ? "" : "s") + ". Score: " + s + " (10 a room, 1 a coin).";
+      el("startBtn").textContent = "▶ Play again";
+      el("overlay").classList.remove("hidden");
+      hud();
+    }
+
+    // ---- controls: keys, buttons, swipes ----
+    const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "p" || e.key === "P") { if (playing) paused = !paused; return; }
+      if ((e.key === "Enter" || e.key === " ") && !playing) { e.preventDefault(); start(); return; }
+      const dir = KEYS[e.key];
+      if (dir) { e.preventDefault(); move(dir); }
+    });
+    for (const b of document.querySelectorAll(".pad button")) b.addEventListener("pointerdown", function (e) { e.preventDefault(); move(b.dataset.dir); });
+    let swipe = null;
+    canvas.addEventListener("pointerdown", function (e) { swipe = [e.clientX, e.clientY]; });
+    canvas.addEventListener("pointerup", function (e) {
+      if (!swipe) return;
+      const dx = e.clientX - swipe[0], dy = e.clientY - swipe[1]; swipe = null;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+      move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+    });
+    document.addEventListener("visibilitychange", function () { if (document.hidden && playing) paused = true; });
+    el("startBtn").addEventListener("click", start);
+
+    makeRoom(); hud(); draw(performance.now());
+  </script>
+</body>
+</html>
