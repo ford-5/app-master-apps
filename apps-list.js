@@ -55,7 +55,7 @@ const APPS = [
   [41, "🗃️", "Box & Insert Maker", "A box with a slot for every dice, card and mini", "pf"],
   [42, "📺", "Table Screen", "Whose turn it is, on a tablet in the middle of the table", "dt"],
   [43, "📜", "Prop Maker", "Wanted posters, old maps and sealed letters", "dt", "apps/prop-maker.html"],
-  [44, "🏅", "Medal Forge", "Design a medal and 3D print it", "pf", "apps/medal-forge.html"],
+  [44, "🏅", "Medal Forge", "✅ Now in Print Forge: 📷 Photo & makers → 🏅 Or make a medal", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
   [45, "🔊", "Sound Board", "Thunder, roars and creaky doors at a tap", "dt", "apps/sound-board.html"],
   [46, "🖌️", "Mini Painter", "Paint a mini on screen before you print it", "pf"],
   [47, "🧑‍💻", "Code Kit", "Everything for coding, plus ready-made code to copy", "code"]
