@@ -16,7 +16,7 @@ const APPS = [
   [2, "🗺️", "World Builder", "✅ In Dragon Table: Create → 🌍 Worlds → World Builder", "dt", "https://ford-5.github.io/dragon-table/world.html"],
   [3, "👹", "Monster Maker", "✅ In Dragon Table: GM screen → 👹 Monsters → 🛠️ Make your own monster", "dt", "https://ford-5.github.io/dragon-table/monster-maker.html"],
   [4, "🎨", "Character Art Studio", "✅ Now in Dragon Table: a hero sheet → 🎨 Dress one up", "dt", "https://ford-5.github.io/dragon-table/art.html"],
-  [5, "🎵", "Music Box", "Make your own tunes for battles and taverns", "dt"],
+  [5, "🎵", "Music Box", "✅ In Dragon Table: make tunes on a note and drum grid and play them on game night", "dt", "https://ford-5.github.io/dragon-table/music-box.html"],
   [6, "📜", "Quest Board", "Chores and homework become quests with gold and XP", "home", "apps/quest-board.html"],
   [7, "🖨️", "Print Tracker", "✅ In Print Forge: 📚 Saved tab → 📒 My print log", "pf", "https://ford-5.github.io/print-forge/?tab=saved"],
   [8, "🧵", "Filament Calculator", "✅ Now in Print Forge's 🖨️ Print tab", "pf", "https://ford-5.github.io/print-forge/?tab=print"],
