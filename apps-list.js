@@ -20,7 +20,7 @@ const APPS = [
   [6, "📜", "Quest Board", "Chores and homework become quests with gold and XP", "home", "apps/quest-board.html"],
   [7, "🖨️", "Print Tracker", "✅ In Print Forge: 📚 Saved tab → 📒 My print log", "pf", "https://ford-5.github.io/print-forge/?tab=saved"],
   [8, "🧵", "Filament Calculator", "✅ Now in Print Forge's 🖨️ Print tab", "pf", "https://ford-5.github.io/print-forge/?tab=print"],
-  [9, "🖌️", "Paint Planner", "Plan colors for your minis from your own paints", "pf"],
+  [9, "🖌️", "Paint Planner", "✅ In Print Forge: 🖨️ Print tab → 🖌️ My paints (and the Paint guide)", "pf", "https://ford-5.github.io/print-forge/?tab=print"],
   [10, "🏰", "Terrain Forge", "Printable walls, doors, trees and bridges on a grid", "pf"],
   [11, "🖼️", "Thumbnail Maker", "Big text, the crown logo and bright colors", "creator", "apps/thumbnail-maker.html"],
   [12, "🫙", "Video Idea Jar", "A random video idea at a tap", "creator", "apps/video-idea-jar.html"],
