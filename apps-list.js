@@ -13,7 +13,7 @@ const MAIN_APPS = {
 };
 const APPS = [
   [1, "🎲", "Dice Lab", "Design your own dice and roll them in 3D", "pf"],
-  [2, "🗺️", "World Builder", "Draw a fantasy world map for your adventures", "dt"],
+  [2, "🗺️", "World Builder", "✅ In Dragon Table: Create → 🌍 Worlds → World Builder", "dt", "https://ford-5.github.io/dragon-table/world.html"],
   [3, "👹", "Monster Maker", "✅ In Dragon Table: GM screen → 👹 Monsters → 🛠️ Make your own monster", "dt", "https://ford-5.github.io/dragon-table/monster-maker.html"],
   [4, "🎨", "Character Art Studio", "✅ Now in Dragon Table: a hero sheet → 🎨 Dress one up", "dt", "https://ford-5.github.io/dragon-table/art.html"],
   [5, "🎵", "Music Box", "Make your own tunes for battles and taverns", "dt"],
