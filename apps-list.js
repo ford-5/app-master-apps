@@ -31,7 +31,7 @@ const APPS = [
   [17, "🃏", "Monster Cards", "A card-battle game with monsters", "arcade"],
   [18, "🌉", "Riddle Bridge", "Answer the troll's riddles to cross", "arcade", "apps/riddle-bridge.html"],
   [19, "🧗", "Tower Parkour 2", "Parkour with levels you design", "arcade"],
-  [20, "🐲", "Pet Dragon", "Raise a baby dragon over weeks", "arcade"],
+  [20, "🐲", "Pet Dragon", "Hatch an egg and raise your dragon over real days: feed, play, bathe, teach tricks, buy hats", "arcade", "apps/pet-dragon.html"],
   [21, "⏲️", "Homework Timer", "20 minutes of focus, then a 5-minute break", "home", "apps/homework-timer.html"],
   [22, "🐷", "Allowance Tracker", "Saved, spent, and saving for", "home", "apps/allowance-tracker.html"],
   [23, "🍳", "Recipe Box", "Recipes with pictures, scaled for more people", "home", "apps/recipe-box.html"],

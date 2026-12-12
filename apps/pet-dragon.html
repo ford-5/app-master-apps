@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pet Dragon</title>
+  <meta name="description" content="Hatch a dragon egg and raise your dragon over real days: feed it, play, bathe it, put it to bed and teach it tricks until it's all grown up.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .pet { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+    @media (max-width: 820px) { .pet { grid-template-columns: 1fr; } }
+    #den { width: 100%; height: auto; display: block; border-radius: 18px; box-shadow: var(--shadow); touch-action: manipulation; cursor: pointer; }
+    .bars { display: grid; gap: 8px; }
+    .bar { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 8px; font-weight: 700; }
+    .bar .track { height: 16px; border-radius: 8px; background: var(--line); overflow: hidden; }
+    .bar .fill { height: 100%; border-radius: 8px; background: #3cc47c; transition: width 0.5s; }
+    .bar .fill.mid { background: var(--gold); }
+    .bar .fill.low { background: var(--pink); }
+    .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .acts .btn { justify-content: center; }
+    .say { min-height: 1.6em; font-weight: 700; font-size: 1.1rem; }
+    .stage { font-size: 1.1rem; }
+    .grow { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+    .grow > div { height: 100%; background: linear-gradient(90deg, var(--gold), var(--pink)); }
+    .shop { display: flex; flex-wrap: wrap; gap: 6px; }
+    .shop .btn.on { box-shadow: 0 0 0 3px var(--gold); }
+    .tricks span { display: inline-block; margin: 2px 6px 2px 0; }
+    .hatch-colors { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hatch-colors button { width: 42px; height: 42px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+    .hatch-colors button.on { border-color: var(--ink); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🐲 Pet Dragon</h1>
+    <p class="lead">Raise a dragon from an egg. It gets hungry, bored, sleepy and messy in real time, even when this page is closed, so come back every day. Care for it and it grows up and learns tricks!</p>
+
+    <div class="pet">
+      <div>
+        <canvas id="den" width="640" height="460" aria-label="Your dragon's den"></canvas>
+        <p class="say" id="say" role="status"></p>
+      </div>
+      <section class="card" id="panel">
+        <div id="eggPanel" class="hidden">
+          <h2 style="margin-top: 0;">🥚 A dragon egg!</h2>
+          <p>Tap the egg to keep it warm. When it's warm enough, it hatches!</p>
+          <label><strong>Pick its color</strong></label>
+          <div class="hatch-colors" id="eggColors"></div>
+          <label style="display: block; margin-top: 10px;"><strong>Name</strong> <input type="text" id="petName" maxlength="20" value="Sparky"></label>
+        </div>
+        <div id="carePanel" class="hidden">
+          <h2 style="margin-top: 0;" id="petTitle"></h2>
+          <p class="stage" id="stageText"></p>
+          <div class="grow" title="Growing up"><div id="growFill"></div></div>
+          <p class="hint" id="growText"></p>
+          <div class="bars" id="bars"></div>
+          <h3>What to do</h3>
+          <div class="acts">
+            <button class="btn small" data-act="feed">🍖 Feed</button>
+            <button class="btn small" data-act="snack">🍓 Snack</button>
+            <button class="btn small" data-act="play">💎 Play</button>
+            <button class="btn small" data-act="bath">🛁 Bath</button>
+            <button class="btn small" data-act="sleep">😴 Bed</button>
+            <button class="btn small" data-act="train">🎓 Train</button>
+          </div>
+          <h3>Tricks</h3>
+          <p class="tricks" id="tricks"></p>
+          <h3>🪙 <span id="coins">0</span> coins: hat shop</h3>
+          <div class="shop" id="shop"></div>
+          <p class="hint">Earn coins by playing 💎 (tap the gems before they vanish).</p>
+          <p><button class="btn ghost small" id="restart">🥚 Start over with a new egg</button></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>App Master Apps · your dragon lives on this device</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const KEY = "amPetDragon";
+    const COLORS = ["#4caf50", "#e2483d", "#3f7fe0", "#9b5de5", "#f2b134", "#2bb3a3", "#ec6fb0", "#555b6e"];
+    const NEEDS = [{ id: "food", icon: "🍖", name: "Full", perHour: 7 }, { id: "fun", icon: "🎈", name: "Happy", perHour: 6 },
+                   { id: "energy", icon: "⚡", name: "Energy", perHour: 4 }, { id: "clean", icon: "🫧", name: "Clean", perHour: 3 }];
+    // Stages: how many days since hatching AND how much care (xp) it takes to reach each one
+    const STAGES = [{ name: "Baby", icon: "🐣", days: 0, xp: 0, size: 0.55 }, { name: "Little dragon", icon: "🦎", days: 1, xp: 40, size: 0.7 },
+                    { name: "Young dragon", icon: "🐉", days: 3, xp: 120, size: 0.85 }, { name: "Grown-up dragon", icon: "🐲", days: 7, xp: 260, size: 1 }];
+    const TRICKS = [{ id: "sit", name: "🪑 Sit", stage: 0, cost: 2 }, { id: "roll", name: "🔄 Roll over", stage: 1, cost: 3 }, { id: "smoke", name: "💨 Smoke rings", stage: 1, cost: 4 },
+                    { id: "fly", name: "🪽 Fly", stage: 2, cost: 5 }, { id: "fire", name: "🔥 Breathe fire", stage: 3, cost: 6 }];
+    const HATS = [{ id: "", name: "No hat", icon: "", cost: 0 }, { id: "bow", name: "Bow", icon: "🎀", cost: 10 }, { id: "cap", name: "Cap", icon: "🧢", cost: 15 },
+                  { id: "top", name: "Top hat", icon: "🎩", cost: 25 }, { id: "grad", name: "Smart hat", icon: "🎓", cost: 35 }, { id: "crown", name: "Crown", icon: "👑", cost: 60 }];
+    const HOUR = 3600000, DAY = 24 * HOUR;
+
+    let pet = load();
+    function load() { try { const p = JSON.parse(localStorage.getItem(KEY) || "null"); if (p && p.v === 1) return p; } catch (e) { /* new egg */ } return newEgg(); }
+    function newEgg() { return { v: 1, egg: true, warmth: 0, color: COLORS[0], name: "Sparky", food: 80, fun: 80, energy: 80, clean: 80, xp: 0, coins: 0, tricks: {}, hats: [""], hat: "", asleep: false, born: 0, last: Date.now(), trainedToday: 0, trainDay: "" }; }
+    function save() { pet.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(pet)); } catch (e) { /* full */ } }
+    function stageIndex() {
+      if (pet.egg) return -1;
+      const days = (Date.now() - pet.born) / DAY;
+      let s = 0; STAGES.forEach(function (st, i) { if (days >= st.days && pet.xp >= st.xp) s = i; });
+      return s;
+    }
+    const clamp = function (n) { return Math.max(0, Math.min(100, n)); };
+
+    // ⏰ TIME PASSES: needs go down by the hour, even while the page is closed (up to 3 days' worth;
+    // the dragon never gets hurt, it just gets grumpy). Sleeping fills energy up instead.
+    function passTime() {
+      if (pet.egg) { pet.last = Date.now(); return; }
+      const hours = Math.min(72, Math.max(0, (Date.now() - pet.last) / HOUR));
+      for (const n of NEEDS) {
+        if (n.id === "energy" && pet.asleep) pet.energy = clamp(pet.energy + hours * 25);
+        else pet[n.id] = clamp(pet[n.id] - hours * n.perHour * (pet.asleep ? 0.5 : 1));
+      }
+      if (pet.asleep && pet.energy >= 100) { pet.asleep = false; speak("🌅 " + pet.name + " woke up, full of energy!"); }
+      pet.last = Date.now();
+    }
+    function mood() {
+      if (pet.asleep) return "asleep";
+      const low = NEEDS.filter(function (n) { return pet[n.id] < 30; });
+      if (low.length) return low[0].id;
+      return Math.min(pet.food, pet.fun, pet.energy, pet.clean) > 70 ? "great" : "ok";
+    }
+    const MOOD_SAY = { food: "is hungry! 🍖", fun: "is bored… play with me! 💎", energy: "is so sleepy… 😴", clean: "is stinky! 🛁", great: "is super happy! 💖", ok: "is doing fine.", asleep: "is fast asleep. Zzz…" };
+
+    let sayTimer = null;
+    function speak(text) { el("say").textContent = text; clearTimeout(sayTimer); sayTimer = setTimeout(function () { el("say").textContent = pet.egg ? "" : pet.name + " " + MOOD_SAY[mood()]; }, 3500); }
+
+    // 🎨 DRAWING THE DEN AND THE DRAGON
+    let bounce = 0, effect = null, gems = [];
+    function drawDen() {
+      const c = el("den"), g = c.getContext("2d"), night = pet.asleep;
+      const sky = g.createLinearGradient(0, 0, 0, c.height);
+      sky.addColorStop(0, night ? "#141a46" : "#bfe3ff"); sky.addColorStop(1, night ? "#2c2f6b" : "#fff3d6");
+      g.fillStyle = sky; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = night ? "#3b3352" : "#c9a36b"; g.beginPath(); g.ellipse(320, 470, 420, 110, 0, 0, Math.PI * 2); g.fill();   // the nest floor
+      g.fillStyle = night ? "#2a2540" : "#a98250"; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(80 + i * 60, 385 + (i % 2) * 8, 40, 10, 0.2 * (i % 3 - 1), 0, Math.PI * 2); g.fill(); }
+      if (night) { g.fillStyle = "#fffbe0"; g.beginPath(); g.arc(560, 70, 30, 0, Math.PI * 2); g.fill(); }
+      if (pet.egg) drawEgg(g); else drawDragon(g);
+      for (const gem of gems) { g.font = gem.r * 2 + "px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("💎", gem.x, gem.y); }
+      if (effect && Date.now() < effect.until) { g.font = "54px serif"; g.textAlign = "center"; g.fillText(effect.icon, effect.x || 470, 120 - (effect.until - Date.now()) / 40); }
+    }
+    function drawEgg(g) {
+      const wobble = Math.sin(Date.now() / 120) * (pet.warmth / 100) * 0.15;
+      g.save(); g.translate(320, 300); g.rotate(wobble);
+      g.fillStyle = "#f6edd9"; g.strokeStyle = "#5a4a3a"; g.lineWidth = 4;
+      g.beginPath(); g.ellipse(0, 0, 80, 105, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = pet.color; for (const [x, y, r] of [[-30, -40, 14], [25, -10, 18], [-10, 40, 12], [35, 50, 10], [-45, 15, 9]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+      if (pet.warmth > 50) { g.strokeStyle = "#5a4a3a"; g.beginPath(); g.moveTo(-50, -20); g.lineTo(-20, -5); g.lineTo(0, -25); g.lineTo(25, -5); g.stroke(); }
+      g.restore();
+      g.fillStyle = "#e2483d"; g.fillRect(220, 430, 200 * pet.warmth / 100, 12); g.strokeStyle = "#5a4a3a"; g.lineWidth = 2; g.strokeRect(220, 430, 200, 12);
+    }
+    function drawDragon(g) {
+      const st = STAGES[stageIndex()], s = st.size, m = mood(), col = pet.color;
+      const hop = Math.abs(Math.sin(bounce)) * 18;
+      const flying = effect && effect.trick === "fly" && Date.now() < effect.until;
+      g.save(); g.translate(320, 330 - hop - (flying ? 80 : 0)); g.scale(s, s);
+      g.lineWidth = 5; g.strokeStyle = "#2b1d14";
+      const shape = function (draw, fill) { g.beginPath(); draw(); g.fillStyle = fill || col; g.fill(); g.stroke(); };
+      const flap = Math.sin(Date.now() / (flying ? 60 : 300)) * 0.25;
+      for (const side of [-1, 1]) {   // wings
+        g.save(); g.rotate(side * flap);
+        shape(function () { g.moveTo(side * 50, -60); g.quadraticCurveTo(side * 190, -190, side * 200, -40); g.quadraticCurveTo(side * 140, -70, side * 60, 0); g.closePath(); }, shade(col, 0.75));
+        g.restore();
+      }
+      shape(function () { g.moveTo(80, 40); g.quadraticCurveTo(200, 80, 190, -10); g.lineTo(215, -25); g.lineTo(200, 10); g.quadraticCurveTo(210, 110, 70, 75); g.closePath(); });   // tail
+      shape(function () { g.ellipse(0, 20, 100, 85, 0, 0, Math.PI * 2); });   // body
+      shape(function () { g.ellipse(0, 40, 60, 50, 0, 0, Math.PI * 2); }, "#f8e7b9");   // tummy
+      for (const side of [-1, 1]) shape(function () { g.ellipse(side * 60, 98, 30, 16, 0, 0, Math.PI * 2); });   // feet
+      g.save(); g.translate(0, -105);
+      shape(function () { g.ellipse(0, 0, 78, 64, 0, 0, Math.PI * 2); });   // head
+      for (const side of [-1, 1]) shape(function () { g.moveTo(side * 30, -50); g.lineTo(side * 50, -95); g.lineTo(side * 58, -42); g.closePath(); }, "#f3e6c4");   // horns
+      if (m === "asleep") { for (const side of [-1, 1]) { g.beginPath(); g.arc(side * 28, -8, 14, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke(); } }
+      else for (const side of [-1, 1]) {
+        g.fillStyle = "#fff"; g.beginPath(); g.ellipse(side * 28, -10, 18, 22, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = "#111"; g.beginPath(); g.arc(side * 28 + 3, -6, m === "great" ? 10 : 8, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#fff"; g.beginPath(); g.arc(side * 28 + 6, -10, 3, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = "#2b1d14"; for (const side of [-1, 1]) { g.beginPath(); g.arc(side * 10, 22, 4, 0, Math.PI * 2); g.fill(); }   // nostrils
+      g.beginPath();   // mouth: a smile when happy, a wobble when not
+      if (m === "great" || m === "ok") { g.arc(0, 26, 24, 0.15 * Math.PI, 0.85 * Math.PI); } else if (m !== "asleep") { g.moveTo(-18, 44); g.quadraticCurveTo(0, 30, 18, 44); }
+      g.stroke();
+      if (m === "great") { g.fillStyle = "rgba(255,120,150,0.5)"; for (const side of [-1, 1]) { g.beginPath(); g.ellipse(side * 50, 18, 12, 7, 0, 0, Math.PI * 2); g.fill(); } }
+      const hat = HATS.find(function (h) { return h.id === pet.hat; });
+      if (hat && hat.icon) { g.font = "74px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(hat.icon, 0, -82); }
+      g.restore();
+      if (m === "clean") { g.strokeStyle = "rgba(90,120,40,0.7)"; g.lineWidth = 4; for (const x of [-80, 80]) { g.beginPath(); g.moveTo(x, -60); g.bezierCurveTo(x - 15, -90, x + 15, -110, x, -140); g.stroke(); } }
+      g.restore();
+      if (m === "asleep") { g.fillStyle = "#fff"; g.font = "bold 34px sans-serif"; g.fillText("Z", 430, 150 + Math.sin(Date.now() / 400) * 6); g.font = "bold 24px sans-serif"; g.fillText("z", 460, 120); }
+      if (effect && effect.trick === "fire" && Date.now() < effect.until) { g.font = "70px serif"; g.fillText("🔥🔥", 470, 230); }
+      if (effect && effect.trick === "smoke" && Date.now() < effect.until) { g.strokeStyle = "rgba(120,120,120,0.8)"; g.lineWidth = 6; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(400 + i * 40, 200 - i * 35, 14 + i * 4, 0, Math.PI * 2); g.stroke(); } }
+    }
+    function shade(hex, k) { const n = parseInt(hex.slice(1), 16); return "rgb(" + [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(v * k); }).join(",") + ")"; }
+
+    function loop() {
+      if (bounce > 0) bounce = Math.max(0, bounce - 0.12);
+      gems = gems.filter(function (gem) { return Date.now() < gem.until; });
+      drawDen();
+      requestAnimationFrame(loop);
+    }
+
+    // 🖐️ THE PANEL
+    function drawPanel() {
+      el("eggPanel").classList.toggle("hidden", !pet.egg);
+      el("carePanel").classList.toggle("hidden", pet.egg);
+      if (pet.egg) return;
+      const si = stageIndex(), st = STAGES[si], next = STAGES[si + 1];
+      el("petTitle").textContent = st.icon + " " + pet.name;
+      const days = Math.floor((Date.now() - pet.born) / DAY);
+      el("stageText").textContent = st.name + " · " + (days === 0 ? "hatched today" : days + " day" + (days === 1 ? "" : "s") + " old");
+      if (next) {
+        const dayPart = Math.min(1, (Date.now() - pet.born) / DAY / next.days), xpPart = Math.min(1, pet.xp / next.xp);
+        el("growFill").style.width = Math.round(Math.min(dayPart, xpPart) * 100) + "%";
+        el("growText").textContent = "Next: " + next.icon + " " + next.name + (xpPart < 1 ? " · needs more care (" + pet.xp + "/" + next.xp + ")" : "") + (dayPart < 1 ? " · in about " + Math.max(1, Math.ceil(next.days - (Date.now() - pet.born) / DAY)) + " day(s)" : "");
+      } else { el("growFill").style.width = "100%"; el("growText").textContent = "🏆 All grown up! " + pet.name + " will always remember who raised them."; }
+      el("bars").textContent = "";
+      for (const n of NEEDS) {
+        const v = Math.round(pet[n.id]);
+        const row = document.createElement("div"); row.className = "bar";
+        row.innerHTML = '<span></span><div class="track"><div class="fill"></div></div><span></span>';
+        row.children[0].textContent = n.icon + " " + n.name; row.children[2].textContent = v;
+        const fill = row.querySelector(".fill"); fill.style.width = v + "%"; fill.className = "fill" + (v < 30 ? " low" : v < 60 ? " mid" : "");
+        el("bars").append(row);
+      }
+      document.querySelectorAll("[data-act]").forEach(function (b) { b.disabled = pet.asleep && b.dataset.act !== "sleep"; });
+      document.querySelector('[data-act="sleep"]').textContent = pet.asleep ? "⏰ Wake up" : "😴 Bed";
+      el("tricks").textContent = "";
+      for (const t of TRICKS) {
+        const have = pet.tricks[t.id] >= t.cost, span = document.createElement("span");
+        if (have) { const b = document.createElement("button"); b.className = "btn small"; b.textContent = t.name; b.addEventListener("click", function () { doTrick(t); }); span.append(b); }
+        else span.textContent = (si >= t.stage ? "🔒 " + t.name + " (" + (pet.tricks[t.id] || 0) + "/" + t.cost + ")" : "❔ (when bigger)");
+        el("tricks").append(span);
+      }
+      el("coins").textContent = pet.coins;
+      el("shop").textContent = "";
+      for (const h of HATS) {
+        const owned = pet.hats.includes(h.id), b = document.createElement("button");
+        b.className = "btn ghost small" + (pet.hat === h.id ? " on" : "");
+        b.textContent = (h.icon || "🚫") + " " + h.name + (owned ? "" : " · " + h.cost + " 🪙");
+        b.disabled = !owned && pet.coins < h.cost;
+        b.addEventListener("click", function () {
+          if (!owned) { pet.coins -= h.cost; pet.hats.push(h.id); speak("🛍️ You bought the " + h.name.toLowerCase() + "!"); }
+          pet.hat = h.id; save(); drawPanel();
+        });
+        el("shop").append(b);
+      }
+    }
+
+    function care(xp) { const before = stageIndex(); pet.xp += xp; bounce = Math.PI * 2; const after = stageIndex(); if (after > before) { effect = { icon: "🎉", until: Date.now() + 2500 }; speak("🎉 " + pet.name + " grew into a " + STAGES[after].name.toLowerCase() + "!"); } }
+    function act(what) {
+      passTime();
+      if (what === "sleep") {
+        pet.asleep = !pet.asleep;
+        speak(pet.asleep ? "🌙 Night night, " + pet.name + "." : (pet.energy < 50 ? "🥱 " + pet.name + " is still tired…" : "🌅 Good morning, " + pet.name + "!"));
+      } else if (what === "feed") {
+        if (pet.food > 90) { speak("🙅 " + pet.name + " is too full!"); return finish(); }
+        pet.food = clamp(pet.food + 35); pet.clean = clamp(pet.clean - 5); care(3); effect = { icon: "🍖", until: Date.now() + 1200 }; speak("😋 Yum! " + pet.name + " loved that.");
+      } else if (what === "snack") {
+        if (pet.food > 95) { speak("🙅 Not even a strawberry fits!"); return finish(); }
+        pet.food = clamp(pet.food + 12); pet.fun = clamp(pet.fun + 8); care(1); effect = { icon: "🍓", until: Date.now() + 1200 }; speak("🍓 A sweet snack!");
+      } else if (what === "bath") {
+        pet.clean = 100; pet.fun = clamp(pet.fun + (Math.random() < 0.5 ? 5 : -5)); care(2); effect = { icon: "🫧", until: Date.now() + 1500 }; speak("🛁 Splish splash! All clean.");
+      } else if (what === "play") {
+        if (pet.energy < 15) { speak("🥱 Too tired to play. Bedtime?"); return finish(); }
+        startGems();
+      } else if (what === "train") {
+        if (pet.energy < 20 || pet.fun < 20) { speak("😣 " + pet.name + " needs to be happier and less tired to learn."); return finish(); }
+        const today = new Date().toDateString();
+        if (pet.trainDay !== today) { pet.trainDay = today; pet.trainedToday = 0; }
+        if (pet.trainedToday >= 5) { speak("📚 That's enough school for today! Come back tomorrow."); return finish(); }
+        const si = stageIndex(), learning = TRICKS.find(function (t) { return si >= t.stage && (pet.tricks[t.id] || 0) < t.cost; });
+        if (!learning) { speak("🌟 " + pet.name + " knows every trick for now. Wait till they grow!"); return finish(); }
+        pet.trainedToday++; pet.tricks[learning.id] = (pet.tricks[learning.id] || 0) + 1; pet.energy = clamp(pet.energy - 8); care(4);
+        speak(pet.tricks[learning.id] >= learning.cost ? "🎓 " + pet.name + " learned " + learning.name + "! Tap it to show off." : "📖 Practicing " + learning.name + " (" + pet.tricks[learning.id] + "/" + learning.cost + ")");
+      }
+      finish();
+    }
+    function finish() { save(); drawPanel(); }
+    function doTrick(t) {
+      if (pet.asleep) return;
+      effect = { trick: t.id, icon: t.id === "sit" ? "🪑" : t.id === "roll" ? "🔄" : "", until: Date.now() + 1800 };
+      if (t.id === "roll") bounce = Math.PI * 3;
+      pet.fun = clamp(pet.fun + 3); speak("✨ " + pet.name + " does " + t.name.replace(/^\S+\s/, "").toLowerCase() + "!"); finish();
+    }
+
+    // 💎 PLAY: gems pop up for 12 seconds; tap them for coins
+    let gemGame = 0;
+    function startGems() {
+      if (gemGame) return;
+      let caught = 0; const end = Date.now() + 12000;
+      speak("💎 Tap the gems! Quick!");
+      gemGame = setInterval(function () {
+        if (Date.now() > end) {
+          clearInterval(gemGame); gemGame = 0; gems = [];
+          pet.fun = clamp(pet.fun + 10 + caught * 3); pet.energy = clamp(pet.energy - 10); pet.coins += caught; care(2 + Math.min(caught, 6));
+          speak("🎉 You caught " + caught + " gem" + (caught === 1 ? "" : "s") + "! +" + caught + " 🪙"); finish(); return;
+        }
+        gems.push({ x: 60 + Math.random() * 520, y: 50 + Math.random() * 330, r: 26, until: Date.now() + 1100 });
+      }, 600);
+      startGems.hit = function () { caught++; };
+    }
+    el("den").addEventListener("pointerdown", function (e) {
+      const b = this.getBoundingClientRect(), x = (e.clientX - b.left) * this.width / b.width, y = (e.clientY - b.top) * this.height / b.height;
+      if (pet.egg) {
+        pet.warmth = Math.min(100, pet.warmth + 10); bounce = 1;
+        if (pet.warmth >= 100) {
+          pet.egg = false; pet.born = Date.now(); pet.last = Date.now(); pet.name = (el("petName").value.trim() || "Sparky").slice(0, 20);
+          effect = { icon: "🎉", until: Date.now() + 2500 }; speak("🐣 Crack! " + pet.name + " hatched! Say hello!");
+        } else speak(pet.warmth > 60 ? "🥚 It's wiggling!" : "🔥 Warmer…");
+        return finish();
+      }
+      const hit = gems.findIndex(function (gem) { return Math.hypot(gem.x - x, gem.y - y) < gem.r + 14; });
+      if (hit >= 0) { gems.splice(hit, 1); if (startGems.hit) startGems.hit(); return; }
+      if (!gemGame && !pet.asleep) { bounce = Math.PI; pet.fun = clamp(pet.fun + 1); speak(["💖 " + pet.name + " likes pats!", "😊 Purrr… (dragons purr!)", "🐾 " + pet.name + " nuzzles you."][Math.floor(Math.random() * 3)]); finish(); }
+    });
+    document.querySelectorAll("[data-act]").forEach(function (b) { b.addEventListener("click", function () { act(b.dataset.act); }); });
+    el("restart").addEventListener("click", function () { if (!confirm("Start over with a new egg? " + pet.name + " will fly off to live in the mountains.")) return; pet = newEgg(); drawEggColors(); save(); drawPanel(); speak("🥚 A new egg appeared!"); });
+    function drawEggColors() {
+      el("eggColors").textContent = "";
+      for (const c of COLORS) { const b = document.createElement("button"); b.style.background = c; b.className = c === pet.color ? "on" : ""; b.title = "This color";
+        b.addEventListener("click", function () { pet.color = c; save(); drawEggColors(); }); el("eggColors").append(b); }
+    }
+
+    passTime(); save(); drawEggColors(); drawPanel(); loop();
+    speak(pet.egg ? "🥚 Tap the egg to warm it up!" : "👋 " + pet.name + " " + MOOD_SAY[mood()]);
+    setInterval(function () { passTime(); save(); drawPanel(); }, 60000);   // keep the bars moving while the page is open
+  </script>
+</body>
+</html>
