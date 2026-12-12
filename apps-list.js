@@ -39,7 +39,7 @@ const APPS = [
   [25, "🐶", "Pet Care Chart", "Feeding, walks and vet visits", "home", "apps/pet-care.html"],
   [26, "🧱", "Block Builder", "Snap blocks together in 3D", "pf"],
   [27, "📄", "Paper Craft Maker", "Fold-and-glue paper models", "pf"],
-  [28, "👾", "Pixel Art Studio", "Pixel art that becomes a magnet or keychain", "pf", "apps/pixel-art-studio.html"],
+  [28, "👾", "Pixel Art Studio", "✅ Now in Print Forge: 📷 Photo & makers → 👾 Or make pixel art", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
   [29, "🤖", "Robot Planner", "Parts, wires and code steps for a gadget", "code"],
   [30, "🧰", "App Maker for Kids", "Answer questions and it builds a tiny app", "code"],
   [31, "🏪", "Hero Market", "List your heroes for hire", "dt"],
