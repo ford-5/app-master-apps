@@ -15,7 +15,7 @@ const APPS = [
   [1, "🎲", "Dice Lab", "Design your own dice and roll them in 3D", "pf"],
   [2, "🗺️", "World Builder", "Draw a fantasy world map for your adventures", "dt"],
   [3, "👹", "Monster Maker", "Build a monster from parts, with fair stats", "dt"],
-  [4, "🎨", "Character Art Studio", "Dress up a hero picture for cards and tokens", "dt", "apps/character-art.html"],
+  [4, "🎨", "Character Art Studio", "✅ Now in Dragon Table: a hero sheet → 🎨 Dress one up", "dt", "https://ford-5.github.io/dragon-table/art.html"],
   [5, "🎵", "Music Box", "Make your own tunes for battles and taverns", "dt"],
   [6, "📜", "Quest Board", "Chores and homework become quests with gold and XP", "home", "apps/quest-board.html"],
   [7, "🖨️", "Print Tracker", "Photos and notes about everything you've printed", "pf"],
