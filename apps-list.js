@@ -43,7 +43,7 @@ const APPS = [
   [29, "🤖", "Robot Planner", "Parts, wires and code steps for a gadget", "code"],
   [30, "🧰", "App Maker for Kids", "Answer questions and it builds a tiny app", "code"],
   [31, "🏪", "Hero Market", "List your heroes for hire", "dt"],
-  [32, "💰", "Gold Splitter", "Split a price fairly, and remember who still owes", "dt", "apps/gold-splitter.html"],
+  [32, "💰", "Gold Splitter", "✅ Now in Dragon Table: GM screen → 🏦 Party treasury → ⚖️ Share out the gold", "dt", "https://ford-5.github.io/dragon-table/dm.html"],
   [33, "🧹", "Chore Quest Party", "Chores earn gold that hires treats", "home"],
   [34, "💬", "Comic Maker", "A game night becomes a 4-panel comic", "creator"],
   [35, "🏷️", "Name Forge", "Names for heroes, towns, dragons, shops and pets", "dt", "apps/name-forge.html"],
