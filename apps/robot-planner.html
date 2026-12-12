@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Robot Planner</title>
+  <meta name="description" content="Plan a gadget: pick the parts, see which wire goes where, put the code steps in order, try it on screen, and get real Arduino code.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .planner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; align-items: start; }
+    @media (max-width: 900px) { .planner { grid-template-columns: 1fr; } }
+    .projects, .bin { display: flex; flex-wrap: wrap; gap: 6px; }
+    .part-row, .step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: rgba(127,127,127,0.08); margin: 5px 0; }
+    .step-row.now { box-shadow: 0 0 0 3px var(--gold); }
+    .step-row .num { font-weight: 900; min-width: 22px; }
+    .step-row select, .step-row input { font: inherit; }
+    .step-row input[type=number] { width: 80px; }
+    #board { width: 100%; height: auto; display: block; border-radius: 14px; background: #0f2a1f; }
+    .inputs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
+    #code { width: 100%; min-height: 240px; box-sizing: border-box; font: 12px/1.45 ui-monospace, Menlo, monospace; background: #120d30; color: #e9e4ff; border-radius: 12px; padding: 10px; white-space: pre; }
+    table.wires { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+    table.wires td, table.wires th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🤖 Robot Planner</h1>
+    <p class="lead">Plan a gadget before you build it: pick the parts, see where every wire goes, put the code steps in order, and try it right here. Then copy the real code for an Arduino board.</p>
+
+    <section class="card">
+      <h2 style="margin-top: 0;">🚀 Start from a project <span class="hint">(or build your own below)</span></h2>
+      <div class="projects" id="projects"></div>
+    </section>
+
+    <div class="planner" style="margin-top: 12px;">
+      <div>
+        <section class="card">
+          <h2 style="margin-top: 0;">🧩 1. Parts</h2>
+          <div class="bin" id="bin"></div>
+          <div id="partList"></div>
+        </section>
+        <section class="card" style="margin-top: 12px;">
+          <h2 style="margin-top: 0;">📝 2. Code steps <span class="hint">(they repeat forever, top to bottom)</span></h2>
+          <div id="steps"></div>
+          <button class="btn small" id="addStep">➕ Add a step</button>
+        </section>
+      </div>
+      <div>
+        <section class="card">
+          <h2 style="margin-top: 0;">🔌 3. Wiring and trying it</h2>
+          <canvas id="board" width="760" height="440" aria-label="The board and parts, with wires"></canvas>
+          <div class="inputs" id="inputs"></div>
+          <div class="row">
+            <button class="btn" id="runBtn">▶ Try it</button>
+            <span class="hint" id="runNote" role="status"></span>
+          </div>
+          <details>
+            <summary><strong>🧵 Which wire goes where</strong></summary>
+            <table class="wires" id="wires"></table>
+            <p class="hint">Every part's other leg goes to <strong>GND</strong> (ground). Parts that need power also go to <strong>5V</strong>. Ask a grown-up to check before you plug in the battery.</p>
+          </details>
+        </section>
+        <section class="card" style="margin-top: 12px;">
+          <h2 style="margin-top: 0;">💻 4. The real code</h2>
+          <p class="hint">For an Arduino Uno (or a board like it). Paste it into the free Arduino app and press Upload.</p>
+          <textarea id="code" readonly aria-label="Arduino code"></textarea>
+          <div class="row">
+            <button class="btn ghost small" id="copyBtn">📋 Copy</button>
+            <button class="btn ghost small" id="saveBtn">⭐ Save my plan</button>
+          </div>
+          <p class="hint" id="note" role="status"></p>
+          <ul class="hint" id="saved"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>App Master Apps · your plans stay on this device</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    // 🧩 PARTS: what each one is, how it connects, and its pins on the board
+    const PARTS = {
+      led:    { icon: "💡", name: "LED", pins: ["LED"], kind: "digital", extra: "220 Ω resistor in its wire", color: "#ff5a5a" },
+      button: { icon: "🔘", name: "Button", pins: ["BUTTON"], kind: "digital", extra: "", color: "#7ad1ff" },
+      buzzer: { icon: "🔔", name: "Buzzer", pins: ["BUZZER"], kind: "digital", extra: "", color: "#ffd25a" },
+      servo:  { icon: "🦾", name: "Servo", pins: ["SERVO"], kind: "pwm", extra: "red wire to 5V, brown to GND", color: "#ff9f43" },
+      motor:  { icon: "⚙️", name: "Motor", pins: ["MOTOR"], kind: "pwm", extra: "through a motor driver board", color: "#a78bfa" },
+      light:  { icon: "☀️", name: "Light sensor", pins: ["LIGHT"], kind: "analog", extra: "10 kΩ resistor to GND", color: "#fff27a" },
+      sonar:  { icon: "📏", name: "Distance sensor", pins: ["TRIG", "ECHO"], kind: "digital2", extra: "VCC to 5V", color: "#5effa8" }
+    };
+    // 📝 STEP KINDS: what each step does, which part it needs, and its number (if any)
+    const STEPS = {
+      on:     { label: "💡 Turn on", part: "led" },
+      off:    { label: "🌑 Turn off", part: "led" },
+      beep:   { label: "🔔 Beep for", part: "buzzer", value: ["ms", 50, 3000, 300] },
+      servo:  { label: "🦾 Turn servo to", part: "servo", value: ["degrees", 0, 180, 90] },
+      motor:  { label: "⚙️ Motor speed", part: "motor", value: ["%", 0, 100, 60] },
+      wait:   { label: "⏳ Wait", value: ["ms", 50, 10000, 500] },
+      press:  { label: "🔘 Wait until pressed", part: "button" },
+      dark:   { label: "🌙 Wait until dark", part: "light" },
+      bright: { label: "☀️ Wait until light", part: "light" },
+      near:   { label: "📏 Wait until closer than", part: "sonar", value: ["cm", 2, 200, 20] }
+    };
+    const PROJECTS = [
+      { name: "💡 Blinky light", parts: ["led"], steps: [["on", 0], ["wait", 0, 500], ["off", 0], ["wait", 0, 500]] },
+      { name: "🔔 Doorbell", parts: ["button", "buzzer", "led"], steps: [["press", 0], ["on", 2], ["beep", 1, 400], ["wait", 0, 200], ["beep", 1, 600], ["off", 2]] },
+      { name: "🌙 Night light", parts: ["light", "led"], steps: [["dark", 0], ["on", 1], ["bright", 0], ["off", 1]] },
+      { name: "🚗 Parking helper", parts: ["sonar", "buzzer"], steps: [["near", 0, 20], ["beep", 1, 150], ["wait", 0, 150]] },
+      { name: "👋 Waving robot", parts: ["button", "servo"], steps: [["press", 0], ["servo", 1, 30], ["wait", 0, 400], ["servo", 1, 150], ["wait", 0, 400], ["servo", 1, 90]] },
+      { name: "🏎️ Robot car", parts: ["sonar", "motor", "led"], steps: [["motor", 1, 70], ["near", 0, 25], ["motor", 1, 0], ["on", 2], ["wait", 0, 1000], ["off", 2]] }
+    ];
+
+    // The plan: a list of parts ({ type }) and steps ({ kind, part: index into parts, value })
+    let plan = { parts: [], steps: [] };
+
+    // Which board pin each part gets (worked out every time, so it always fits)
+    function assignPins() {
+      const plain = [2, 4, 7, 8, 12, 13], pwm = [3, 5, 6, 9, 10, 11], analog = ["A0", "A1", "A2", "A3", "A4", "A5"];
+      const take = function (list, backup) { return list.length ? list.shift() : backup && backup.length ? backup.shift() : null; };
+      const counts = {};
+      return plan.parts.map(function (p) {
+        const def = PARTS[p.type]; counts[p.type] = (counts[p.type] || 0) + 1;
+        const label = def.name + (plan.parts.filter(function (q) { return q.type === p.type; }).length > 1 ? " " + counts[p.type] : "");
+        const varName = def.pins[0] + counts[p.type];
+        let pins;
+        if (def.kind === "pwm") pins = [take(pwm)];
+        else if (def.kind === "analog") pins = [take(analog)];
+        else if (def.kind === "digital2") pins = [take(plain, pwm), take(plain, pwm)];
+        else pins = [take(plain, pwm)];
+        return { type: p.type, def: def, label: label, names: def.pins.map(function (n) { return n + counts[p.type]; }), pins: pins, varName: varName };
+      });
+    }
+
+    function partSelect(kind, chosen, onChange) {
+      const sel = document.createElement("select");
+      const need = STEPS[kind].part;
+      const wired = assignPins();
+      wired.forEach(function (w, i) { if (w.type === need) sel.append(new Option(w.def.icon + " " + w.label, i)); });
+      if (!sel.options.length) sel.append(new Option("(add a " + PARTS[need].name.toLowerCase() + " first)", ""));
+      sel.value = chosen; if (sel.value === "" && sel.options.length) sel.selectedIndex = 0;
+      sel.addEventListener("change", function () { onChange(sel.value === "" ? null : Number(sel.value)); });
+      return sel;
+    }
+
+    function drawAll() { drawParts(); drawSteps(); drawWires(); drawInputs(); drawCode(); drawBoard(); }
+    function drawParts() {
+      const box = el("partList"); box.textContent = "";
+      const wired = assignPins();
+      if (!wired.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "No parts yet: tap one above to add it."; box.append(p); }
+      wired.forEach(function (w, i) {
+        const row = document.createElement("div"); row.className = "part-row";
+        const t = document.createElement("strong"); t.textContent = w.def.icon + " " + w.label;
+        const pins = document.createElement("span"); pins.className = "hint";
+        pins.textContent = w.pins.some(function (p) { return p === null; }) ? "⚠️ no free pin left for this one" : "→ pin " + w.pins.join(" + ") + (w.def.extra ? " · " + w.def.extra : "");
+        const del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "✕"; del.title = "Take it out";
+        del.addEventListener("click", function () {
+          plan.parts.splice(i, 1);
+          plan.steps = plan.steps.filter(function (s) { return s.part !== i; }).map(function (s) { if (s.part !== null && s.part > i) s.part--; return s; });
+          drawAll();
+        });
+        row.append(t, pins, del); box.append(row);
+      });
+    }
+    function drawSteps() {
+      const box = el("steps"); box.textContent = "";
+      plan.steps.forEach(function (s, i) {
+        const row = document.createElement("div"); row.className = "step-row"; row.dataset.i = i;
+        const num = document.createElement("span"); num.className = "num"; num.textContent = (i + 1) + ".";
+        const kind = document.createElement("select");
+        for (const k in STEPS) kind.append(new Option(STEPS[k].label, k));
+        kind.value = s.kind;
+        kind.addEventListener("change", function () { s.kind = kind.value; s.part = firstPart(STEPS[s.kind].part); s.value = STEPS[s.kind].value ? STEPS[s.kind].value[3] : null; drawAll(); });
+        row.append(num, kind);
+        const def = STEPS[s.kind];
+        if (def.part) row.append(partSelect(s.kind, s.part === null ? "" : String(s.part), function (v) { s.part = v; drawAll(); }));
+        if (def.value) {
+          const v = document.createElement("input"); v.type = "number"; v.min = def.value[1]; v.max = def.value[2]; v.value = s.value;
+          v.addEventListener("change", function () { s.value = Math.max(def.value[1], Math.min(def.value[2], Number(v.value) || def.value[3])); v.value = s.value; drawCode(); });
+          const unit = document.createElement("span"); unit.className = "hint"; unit.textContent = def.value[0];
+          row.append(v, unit);
+        }
+        const up = document.createElement("button"); up.className = "btn ghost small"; up.textContent = "⬆"; up.disabled = i === 0;
+        up.addEventListener("click", function () { plan.steps.splice(i - 1, 0, plan.steps.splice(i, 1)[0]); drawAll(); });
+        const del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "✕";
+        del.addEventListener("click", function () { plan.steps.splice(i, 1); drawAll(); });
+        row.append(up, del); box.append(row);
+      });
+    }
+    function firstPart(type) { if (!type) return null; const i = plan.parts.findIndex(function (p) { return p.type === type; }); return i >= 0 ? i : null; }
+    function drawWires() {
+      const t = el("wires"); t.textContent = "";
+      const head = t.insertRow(); for (const h of ["Part", "Its wire", "Board pin"]) { const th = document.createElement("th"); th.textContent = h; head.append(th); }
+      for (const w of assignPins()) w.names.forEach(function (n, k) { const r = t.insertRow(); r.insertCell().textContent = w.def.icon + " " + w.label; r.insertCell().textContent = n.replace(/\d+$/, "").toLowerCase(); r.insertCell().textContent = w.pins[k] === null ? "⚠️ none free" : w.pins[k]; });
+    }
+
+    // 💻 THE REAL CODE (Arduino C++), written from the parts and steps
+    function code() {
+      const wired = assignPins(), L = [];
+      L.push("// " + (plan.name || "My gadget") + ": made with Robot Planner (App Master Apps)");
+      if (wired.some(function (w) { return w.type === "servo"; })) L.push("#include <Servo.h>");
+      L.push("");
+      for (const w of wired) w.names.forEach(function (n, k) { L.push("const int " + n + " = " + (w.pins[k] === null ? "-1  // ⚠️ no free pin" : w.pins[k]) + ";   // " + w.def.icon + " " + w.label); });
+      for (const w of wired) if (w.type === "servo") L.push("Servo servo" + w.names[0].replace(/\D/g, "") + ";");
+      L.push("", "void setup() {");
+      for (const w of wired) {
+        if (w.type === "led" || w.type === "buzzer" || w.type === "motor") L.push("  pinMode(" + w.names[0] + ", OUTPUT);");
+        else if (w.type === "button") L.push("  pinMode(" + w.names[0] + ", INPUT_PULLUP);   // pressed = LOW");
+        else if (w.type === "servo") L.push("  servo" + w.names[0].replace(/\D/g, "") + ".attach(" + w.names[0] + ");");
+        else if (w.type === "sonar") L.push("  pinMode(" + w.names[0] + ", OUTPUT);", "  pinMode(" + w.names[1] + ", INPUT);");
+      }
+      L.push("}", "");
+      if (wired.some(function (w) { return w.type === "sonar"; })) {
+        L.push("// Sends a click of sound and times the echo: sound goes about 1 cm every 29 microseconds, there and back",
+               "long distanceCm(int trig, int echo) {", "  digitalWrite(trig, LOW); delayMicroseconds(2);", "  digitalWrite(trig, HIGH); delayMicroseconds(10);",
+               "  digitalWrite(trig, LOW);", "  return pulseIn(echo, HIGH, 30000) / 58;", "}", "");
+      }
+      L.push("void loop() {");
+      for (const s of plan.steps) {
+        const w = s.part !== null ? wired[s.part] : null, n = w ? w.names[0] : "?";
+        const lines = {
+          on: ["digitalWrite(" + n + ", HIGH);"], off: ["digitalWrite(" + n + ", LOW);"],
+          beep: ["tone(" + n + ", 880, " + s.value + ");", "delay(" + s.value + ");"],
+          servo: ["servo" + n.replace(/\D/g, "") + ".write(" + s.value + ");"],
+          motor: ["analogWrite(" + n + ", " + Math.round(s.value * 2.55) + ");   // " + s.value + "%"],
+          wait: ["delay(" + s.value + ");"],
+          press: ["while (digitalRead(" + n + ") == HIGH) { }   // wait for a press"],
+          dark: ["while (analogRead(" + n + ") > 300) { }   // wait until dark"],
+          bright: ["while (analogRead(" + n + ") <= 300) { }   // wait until light"],
+          near: ["while (distanceCm(" + n + ", " + (w ? w.names[1] : "?") + ") > " + s.value + ") { delay(50); }"]
+        }[s.kind];
+        if (STEPS[s.kind].part && !w) L.push("  // ⚠️ step needs a " + PARTS[STEPS[s.kind].part].name.toLowerCase());
+        else for (const line of lines) L.push("  " + line);
+      }
+      if (!plan.steps.length) L.push("  // add some steps!");
+      L.push("}");
+      return L.join("\n");
+    }
+    function drawCode() { el("code").value = code(); }
+
+    // 🔌 THE PICTURE: the board on the left, parts on the right, a colored wire for each pin
+    const sim = { leds: {}, buzz: {}, servo: {}, motor: {}, spin: 0, pressed: {}, light: 700, dist: 100, step: -1 };
+    function drawBoard() {
+      const c = el("board"), g = c.getContext("2d"), wired = assignPins();
+      g.fillStyle = "#0f2a1f"; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#1f6f8b"; g.strokeStyle = "#0b3b4a"; g.lineWidth = 4;
+      g.beginPath(); g.roundRect(30, 40, 230, 360, 16); g.fill(); g.stroke();
+      g.fillStyle = "#111"; g.fillRect(80, 170, 120, 80);
+      g.fillStyle = "#cfd8dc"; g.font = "bold 16px system-ui"; g.textAlign = "center"; g.fillText("BRAIN BOARD", 140, 70); g.font = "12px system-ui"; g.fillText("(Arduino Uno)", 140, 88);
+      const used = [];
+      wired.forEach(function (w) { w.pins.forEach(function (p, k) { if (p !== null) used.push({ w: w, pin: p, k: k }); }); });
+      const partY = function (i) { return 50 + (wired.length > 1 ? i * Math.min(80, 340 / (wired.length - 1)) : 160); };
+      used.forEach(function (u, j) {
+        const py = 110 + j * Math.min(32, 280 / Math.max(1, used.length)), px = 260;
+        g.fillStyle = "#ffd25a"; g.fillRect(px - 8, py - 5, 12, 10);
+        g.fillStyle = "#fff"; g.font = "bold 12px ui-monospace, monospace"; g.textAlign = "right"; g.fillText(String(u.pin), px - 12, py + 4);
+        const i = wired.indexOf(u.w), ty = partY(i) + 20 + u.k * 14;
+        g.strokeStyle = u.w.def.color; g.lineWidth = 3; g.beginPath(); g.moveTo(px + 4, py); g.bezierCurveTo(380, py, 380, ty, 470, ty); g.stroke();
+      });
+      wired.forEach(function (w, i) {
+        const y = partY(i), x = 470;
+        g.fillStyle = "rgba(255,255,255,0.08)"; g.beginPath(); g.roundRect(x, y - 6, 270, 56, 12); g.fill();
+        let face = w.def.icon;
+        g.font = "30px serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        if (w.type === "led") { const on = sim.leds[i]; if (on) { g.fillStyle = "rgba(255,80,80,0.55)"; g.beginPath(); g.arc(x + 30, y + 22, 26, 0, Math.PI * 2); g.fill(); } g.fillStyle = on ? "#ff4d4d" : "#6b2626"; g.beginPath(); g.arc(x + 30, y + 22, 14, 0, Math.PI * 2); g.fill(); face = ""; }
+        if (w.type === "servo") { g.save(); g.translate(x + 30, y + 26); g.rotate((sim.servo[i] === undefined ? 90 : sim.servo[i]) * Math.PI / 180 - Math.PI); g.fillStyle = "#fff"; g.fillRect(0, -4, 28, 8); g.restore(); g.fillStyle = "#ff9f43"; g.beginPath(); g.arc(x + 30, y + 26, 7, 0, Math.PI * 2); g.fill(); face = ""; }
+        if (w.type === "motor") { g.save(); g.fillStyle = "#fff"; g.translate(x + 30, y + 22); g.rotate(sim.spin * (sim.motor[i] || 0) / 100); g.fillText("⚙️", 0, 0); g.restore(); face = ""; }
+        if (w.type === "button" && sim.pressed[i]) face = "🔴";
+        g.fillStyle = "#fff";   // emoji take the fill's see-through-ness, so draw them solid
+        if (face) g.fillText(face, x + 30, y + 22);
+        if (w.type === "buzzer" && sim.buzz[i] > Date.now()) g.fillText("🔊", x + 70, y + 22);
+        g.fillStyle = "#e8f5e9"; g.font = "bold 15px system-ui"; g.textAlign = "left";
+        g.fillText(w.label, x + (w.type === "buzzer" && sim.buzz[i] > Date.now() ? 100 : 64), y + 14);
+        g.font = "12px system-ui"; g.fillStyle = "#a5d6a7";
+        const state = w.type === "light" ? "light level " + sim.light + (sim.light <= 300 ? " (dark)" : "") : w.type === "sonar" ? sim.dist + " cm away" : w.type === "button" ? (sim.pressed[i] ? "pressed!" : "tap me when it's running") : w.type === "motor" ? (sim.motor[i] || 0) + "% speed" : w.type === "servo" ? (sim.servo[i] === undefined ? 90 : sim.servo[i]) + "°" : w.type === "led" ? (sim.leds[i] ? "ON" : "off") : "";
+        g.fillText(state, x + 64, y + 34);
+      });
+      if (!wired.length) { g.fillStyle = "#a5d6a7"; g.font = "18px system-ui"; g.textAlign = "center"; g.fillText("Add parts and their wires show up here", 560, 220); }
+    }
+    function drawInputs() {
+      const box = el("inputs"); box.textContent = "";
+      const wired = assignPins();
+      if (wired.some(function (w) { return w.type === "light"; })) {
+        const l = document.createElement("label"); l.className = "hint"; l.textContent = "☀️ Light ";
+        const r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = 1023; r.value = sim.light; r.addEventListener("input", function () { sim.light = Number(r.value); drawBoard(); });
+        l.append(r); box.append(l);
+      }
+      if (wired.some(function (w) { return w.type === "sonar"; })) {
+        const l = document.createElement("label"); l.className = "hint"; l.textContent = "📏 Something is this close ";
+        const r = document.createElement("input"); r.type = "range"; r.min = 2; r.max = 200; r.value = sim.dist; r.addEventListener("input", function () { sim.dist = Number(r.value); drawBoard(); });
+        l.append(r); box.append(l);
+      }
+      if (wired.some(function (w) { return w.type === "button"; })) { const p = document.createElement("span"); p.className = "hint"; p.textContent = "🔘 Press and hold a button by tapping it in the picture."; box.append(p); }
+    }
+    // Tapping a button part in the picture presses it (until you let go)
+    function buttonAt(e) {
+      const c = el("board"), b = c.getBoundingClientRect(), x = (e.clientX - b.left) * c.width / b.width, y = (e.clientY - b.top) * c.height / b.height, wired = assignPins();
+      for (let i = 0; i < wired.length; i++) { const py = 50 + (wired.length > 1 ? i * Math.min(80, 340 / (wired.length - 1)) : 160); if (wired[i].type === "button" && x > 470 && y > py - 6 && y < py + 50) return i; }
+      return -1;
+    }
+    el("board").addEventListener("pointerdown", function (e) { const i = buttonAt(e); if (i >= 0) { sim.pressed[i] = true; drawBoard(); } });
+    window.addEventListener("pointerup", function () { if (Object.keys(sim.pressed).length) { sim.pressed = {}; drawBoard(); } });
+
+    // ▶ TRY IT: run the steps for real (in pretend hardware), over and over until Stop
+    let running = 0;
+    const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    async function waitFor(test, run) { while (run === running && !test()) await sleep(40); }
+    async function runPlan() {
+      const run = ++running;
+      sim.leds = {}; sim.motor = {}; sim.servo = {}; sim.buzz = {};
+      el("runBtn").textContent = "⏹ Stop";
+      const spin = setInterval(function () { sim.spin += 0.6; drawBoard(); }, 60);
+      const wired = assignPins();
+      if (!plan.steps.length) { el("runNote").textContent = "Add some steps first!"; }
+      while (run === running && plan.steps.length) {
+        for (let i = 0; i < plan.steps.length && run === running; i++) {
+          const s = plan.steps[i], w = s.part !== null ? wired[s.part] : null;
+          document.querySelectorAll(".step-row").forEach(function (r) { r.classList.toggle("now", Number(r.dataset.i) === i); });
+          el("runNote").textContent = "Step " + (i + 1) + ": " + STEPS[s.kind].label + (STEPS[s.kind].value ? " " + s.value + " " + STEPS[s.kind].value[0] : "");
+          if (STEPS[s.kind].part && !w) { el("runNote").textContent = "⚠️ Step " + (i + 1) + " needs a " + PARTS[STEPS[s.kind].part].name.toLowerCase() + "."; running++; break; }
+          if (s.kind === "on") sim.leds[s.part] = true;
+          else if (s.kind === "off") sim.leds[s.part] = false;
+          else if (s.kind === "beep") { sim.buzz[s.part] = Date.now() + s.value; await sleep(s.value); }
+          else if (s.kind === "servo") { sim.servo[s.part] = s.value; await sleep(150); }
+          else if (s.kind === "motor") sim.motor[s.part] = s.value;
+          else if (s.kind === "wait") await sleep(s.value);
+          else if (s.kind === "press") await waitFor(function () { return sim.pressed[s.part]; }, run);
+          else if (s.kind === "dark") await waitFor(function () { return sim.light <= 300; }, run);
+          else if (s.kind === "bright") await waitFor(function () { return sim.light > 300; }, run);
+          else if (s.kind === "near") await waitFor(function () { return sim.dist <= s.value; }, run);
+          drawBoard();
+        }
+        await sleep(30);   // a tiny pause each time round, so the page never freezes
+      }
+      clearInterval(spin);
+      document.querySelectorAll(".step-row").forEach(function (r) { r.classList.remove("now"); });
+      el("runBtn").textContent = "▶ Try it";
+      drawBoard();
+    }
+    el("runBtn").addEventListener("click", function () {
+      if (el("runBtn").textContent.includes("Stop")) { running++; el("runNote").textContent = "Stopped."; sim.motor = {}; return; }
+      runPlan();
+    });
+
+    // 🧩 THE PART BIN, PROJECTS, SAVING
+    for (const type in PARTS) {
+      const b = document.createElement("button"); b.className = "btn ghost small"; b.textContent = "➕ " + PARTS[type].icon + " " + PARTS[type].name;
+      b.addEventListener("click", function () { if (plan.parts.length >= 8) { el("note").textContent = "8 parts is plenty for one board!"; return; } plan.parts.push({ type: type }); drawAll(); });
+      el("bin").append(b);
+    }
+    el("addStep").addEventListener("click", function () {
+      const kind = plan.parts.length ? Object.keys(STEPS).find(function (k) { return STEPS[k].part === plan.parts[plan.parts.length - 1].type; }) || "wait" : "wait";
+      plan.steps.push({ kind: kind, part: firstPart(STEPS[kind].part), value: STEPS[kind].value ? STEPS[kind].value[3] : null }); drawAll();
+    });
+    function loadProject(p) {
+      running++;
+      plan = { name: p.name.replace(/^\S+\s/, ""), parts: p.parts.map(function (t) { return { type: t }; }), steps: p.steps.map(function (s) { return { kind: s[0], part: STEPS[s[0]].part ? s[1] : null, value: s.length > 2 ? s[2] : STEPS[s[0]].value ? STEPS[s[0]].value[3] : null }; }) };
+      sim.light = 700; sim.dist = 100; drawAll();
+      el("runNote").textContent = "Loaded " + p.name + ". Press ▶ Try it!";
+    }
+    for (const p of PROJECTS) { const b = document.createElement("button"); b.className = "btn ghost small"; b.textContent = p.name; b.addEventListener("click", function () { loadProject(p); }); el("projects").append(b); }
+    el("copyBtn").addEventListener("click", function () {
+      const done = function () { el("note").textContent = "📋 Copied! Paste it into the Arduino app."; };
+      if (navigator.clipboard) navigator.clipboard.writeText(el("code").value).then(done, function () { el("code").select(); document.execCommand("copy"); done(); });
+      else { el("code").select(); document.execCommand("copy"); done(); }
+    });
+    function loadSaved() { try { const v = JSON.parse(localStorage.getItem("amRobotPlanner") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+    function drawSaved() {
+      const box = el("saved"), list = loadSaved(); box.textContent = "";
+      list.forEach(function (s, i) {
+        const li = document.createElement("li");
+        const open = document.createElement("button"); open.className = "btn ghost small"; open.textContent = "🤖 " + s.name;
+        open.addEventListener("click", function () { running++; plan = JSON.parse(JSON.stringify(s)); drawAll(); el("note").textContent = "Opened " + s.name + "."; });
+        const del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "🗑";
+        del.addEventListener("click", function () { if (!confirm("Delete " + s.name + "?")) return; const l = loadSaved(); l.splice(i, 1); localStorage.setItem("amRobotPlanner", JSON.stringify(l)); drawSaved(); });
+        li.append(open, " ", del); box.append(li);
+      });
+    }
+    el("saveBtn").addEventListener("click", function () {
+      const name = (prompt("Name your gadget:", plan.name || "My gadget") || "").trim().slice(0, 40);
+      if (!name) return;
+      plan.name = name;
+      const list = loadSaved().filter(function (s) { return s.name !== name; }); list.unshift(JSON.parse(JSON.stringify(plan)));
+      try { localStorage.setItem("amRobotPlanner", JSON.stringify(list.slice(0, 30))); el("note").textContent = "⭐ Saved " + name + "."; } catch (e) { el("note").textContent = "Couldn't save in this browser."; }
+      drawSaved(); drawCode();
+    });
+
+    loadProject(PROJECTS[1]);
+    drawSaved();
+  </script>
+</body>
+</html>
