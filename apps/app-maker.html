@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Maker for Kids</title>
+  <meta name="description" content="Answer a few questions and it builds a real little app: a dice roller, a quiz, a name picker, a timer, a counter or a to-do list. Try it, see the code, download it.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .maker { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+    @media (max-width: 860px) { .maker { grid-template-columns: 1fr; } }
+    .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+    .kind { border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 10px; cursor: pointer; font: inherit; text-align: center; }
+    .kind .big { font-size: 2rem; display: block; }
+    .kind.on { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold); }
+    .q { display: grid; gap: 4px; margin: 10px 0; font-weight: 700; }
+    .q input, .q textarea, .q select { width: 100%; box-sizing: border-box; font-weight: 400; }
+    .q .hint { font-weight: 400; }
+    .colors { display: flex; gap: 6px; flex-wrap: wrap; }
+    .colors button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+    .colors button.on { border-color: var(--ink); }
+    #preview { width: 100%; height: 440px; border: 2px solid var(--line); border-radius: 14px; background: #fff; }
+    #codeView { width: 100%; min-height: 260px; box-sizing: border-box; font: 12px/1.4 ui-monospace, Menlo, monospace; background: #120d30; color: #e9e4ff; border-radius: 12px; padding: 10px; white-space: pre; }
+    .step-num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #2a1a00; font-weight: 900; margin-right: 6px; }
+    .mine li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🧰 App Maker</h1>
+    <p class="lead">Answer a few questions and it builds a real little app for you. Try it on the right, peek at the code, then download it and keep it forever.</p>
+
+    <div class="maker">
+      <div>
+        <section class="card">
+          <h2 style="margin-top: 0;"><span class="step-num">1</span>What kind of app?</h2>
+          <div class="kinds" id="kinds"></div>
+        </section>
+        <section class="card" style="margin-top: 12px;">
+          <h2 style="margin-top: 0;"><span class="step-num">2</span>Make it yours</h2>
+          <label class="q">What's it called? <input id="appName" maxlength="30"></label>
+          <label class="q">Its picture <input id="appEmoji" maxlength="4" style="max-width: 90px;"></label>
+          <div class="q">Main color <div class="colors" id="colors"></div></div>
+          <div id="questions"></div>
+        </section>
+        <section class="card" style="margin-top: 12px;">
+          <h2 style="margin-top: 0;"><span class="step-num">3</span>Keep it</h2>
+          <div class="row">
+            <button class="btn" id="downloadBtn">⬇ Download my app</button>
+            <button class="btn ghost" id="saveBtn">⭐ Save it here</button>
+            <button class="btn ghost" id="codeBtn">👀 See the code</button>
+          </div>
+          <p class="hint" id="note" role="status"></p>
+          <textarea id="codeView" class="hidden" readonly aria-label="Your app's code"></textarea>
+          <p class="hint hidden" id="codeHint">Want to change the code yourself? Copy it into <strong>🧑‍💻 Code Kit</strong> (in Code Lab) and edit it there with a live preview.</p>
+          <h3>⭐ My apps</h3>
+          <ul class="mine hint" id="mine"></ul>
+        </section>
+      </div>
+      <section class="card">
+        <h2 style="margin-top: 0;">▶ Try it</h2>
+        <iframe id="preview" title="Your app" sandbox="allow-scripts allow-modals"></iframe>
+        <p class="hint">This is your app, working for real. It updates as you answer the questions.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer>App Master Apps · your apps stay on this device</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const COLORS = ["#5b3fd6", "#e0457b", "#13a88f", "#3e8fd6", "#ff8a3d", "#2b2b2b"];
+    // Each kind of app: its questions, and how to turn the answers into a whole web page.
+    // Answers go into the page with JSON.stringify, so quotes and odd letters can't break the code.
+    const KINDS = {
+      dice: { icon: "🎲", label: "Dice roller", name: "My Dice Roller",
+        questions: [{ id: "sides", text: "How many sides?", type: "select", options: ["4", "6", "8", "10", "12", "20", "100"], value: "20" },
+                    { id: "count", text: "How many dice at once?", type: "select", options: ["1", "2", "3", "4", "5"], value: "1" },
+                    { id: "crit", text: "Something to say on the highest roll", type: "text", value: "Critical hit! ⭐" }],
+        js: function (a) { return "const sides = " + Number(a.sides) + ", count = " + Number(a.count) + ";\nconst special = " + safeJson(a.crit) + ";\ndocument.getElementById(\"go\").addEventListener(\"click\", function () {\n  const rolls = [];\n  for (let i = 0; i < count; i++) rolls.push(Math.floor(Math.random() * sides) + 1);\n  const total = rolls.reduce(function (a, b) { return a + b; }, 0);\n  document.getElementById(\"out\").textContent = count > 1 ? rolls.join(\" + \") + \" = \" + total : total;\n  document.getElementById(\"extra\").textContent = rolls.includes(sides) ? special : \"\";\n});"; },
+        html: function (a) { return "<button id=\"go\">🎲 Roll " + (Number(a.count) > 1 ? a.count : "a") + " d" + Number(a.sides) + "</button>\n<p id=\"out\" class=\"big\">?</p>\n<p id=\"extra\"></p>"; } },
+      quiz: { icon: "❓", label: "Quiz", name: "My Quiz",
+        questions: [{ id: "items", text: "Questions and answers", hint: "One per line, like: What is 7 x 8? = 56", type: "area",
+                      value: "What is 7 x 8? = 56\nWhat color do you get from blue and yellow? = green\nHow many legs does a spider have? = 8" }],
+        js: function (a) {
+          const items = String(a.items).split("\n").map(function (l) { const p = l.split("="); return p.length > 1 ? [p[0].trim(), p.slice(1).join("=").trim()] : null; }).filter(function (p) { return p && p[0] && p[1]; }).slice(0, 30);
+          return "const questions = " + safeJson(items) + ";\nlet at = 0, score = 0;\nfunction show() {\n  if (at >= questions.length) { document.getElementById(\"ask\").textContent = \"🎉 Done! You got \" + score + \" out of \" + questions.length + \".\"; document.getElementById(\"form\").hidden = true; return; }\n  document.getElementById(\"ask\").textContent = (at + 1) + \". \" + questions[at][0];\n}\ndocument.getElementById(\"form\").addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  const box = document.getElementById(\"answer\");\n  const right = box.value.trim().toLowerCase() === questions[at][1].toLowerCase();\n  if (right) score++;\n  document.getElementById(\"said\").textContent = right ? \"✅ Yes!\" : \"❌ It was \" + questions[at][1];\n  box.value = \"\"; at++; show();\n});\nshow();";
+        },
+        html: function () { return "<p id=\"ask\" class=\"mid\"></p>\n<form id=\"form\"><input id=\"answer\" autocomplete=\"off\" placeholder=\"Your answer\"> <button>Check</button></form>\n<p id=\"said\"></p>"; } },
+      picker: { icon: "🎯", label: "Random picker", name: "Who Goes First?",
+        questions: [{ id: "names", text: "What can it pick?", hint: "One per line", type: "area", value: "Mira\nBram\nTess\nRook" },
+                    { id: "button", text: "What does the button say?", type: "text", value: "Pick one!" }],
+        js: function (a) {
+          const names = String(a.names).split("\n").map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 50);
+          return "const choices = " + safeJson(names.length ? names : ["Nobody yet"]) + ";\ndocument.getElementById(\"go\").addEventListener(\"click\", function () {\n  let spins = 0;\n  const spin = setInterval(function () {\n    document.getElementById(\"out\").textContent = choices[Math.floor(Math.random() * choices.length)];\n    if (++spins > 12) { clearInterval(spin); document.getElementById(\"out\").textContent = \"🎉 \" + document.getElementById(\"out\").textContent + \"!\"; }\n  }, 80);\n});";
+        },
+        html: function (a) { return "<button id=\"go\">" + escapeHtml(a.button) + "</button>\n<p id=\"out\" class=\"big\">?</p>"; } },
+      timer: { icon: "⏱️", label: "Timer", name: "My Timer",
+        questions: [{ id: "mins", text: "How many minutes?", type: "select", options: ["1", "2", "3", "5", "10", "15", "20", "30"], value: "5" },
+                    { id: "done", text: "What does it say at the end?", type: "text", value: "Time's up! 🎉" }],
+        js: function (a) { return "const minutes = " + Number(a.mins) + ";\nconst doneText = " + safeJson(a.done) + ";\nlet left = minutes * 60, ticking = null;\nfunction show() { document.getElementById(\"out\").textContent = Math.floor(left / 60) + \":\" + String(left % 60).padStart(2, \"0\"); }\ndocument.getElementById(\"go\").addEventListener(\"click\", function () {\n  if (ticking) { clearInterval(ticking); ticking = null; this.textContent = \"▶ Start\"; return; }\n  if (left <= 0) left = minutes * 60;\n  this.textContent = \"⏸ Pause\";\n  ticking = setInterval(function () {\n    left--; show();\n    if (left <= 0) { clearInterval(ticking); ticking = null; document.getElementById(\"out\").textContent = doneText; document.getElementById(\"go\").textContent = \"▶ Again\"; }\n  }, 1000);\n});\nshow();"; },
+        html: function () { return "<p id=\"out\" class=\"big\"></p>\n<button id=\"go\">▶ Start</button>"; } },
+      counter: { icon: "🔢", label: "Counter", name: "My Counter",
+        questions: [{ id: "what", text: "What are you counting?", type: "text", value: "Push-ups" },
+                    { id: "goal", text: "Goal (0 for no goal)", type: "number", value: "20" }],
+        js: function (a) { return "const goal = " + Math.max(0, Number(a.goal) || 0) + ";\nlet n = Number(localStorage.getItem(\"count\")) || 0;\nfunction show() {\n  document.getElementById(\"out\").textContent = n;\n  document.getElementById(\"extra\").textContent = goal ? (n >= goal ? \"🏆 Goal reached!\" : (goal - n) + \" to go\") : \"\";\n  localStorage.setItem(\"count\", n);\n}\ndocument.getElementById(\"plus\").addEventListener(\"click\", function () { n++; show(); });\ndocument.getElementById(\"minus\").addEventListener(\"click\", function () { if (n > 0) n--; show(); });\ndocument.getElementById(\"reset\").addEventListener(\"click\", function () { n = 0; show(); });\nshow();"; },
+        html: function (a) { return "<p class=\"mid\">" + escapeHtml(a.what) + "</p>\n<p id=\"out\" class=\"big\">0</p>\n<p id=\"extra\"></p>\n<button id=\"minus\">−</button> <button id=\"plus\">+</button> <button id=\"reset\">Reset</button>"; } },
+      todo: { icon: "✅", label: "To-do list", name: "My To-Do List",
+        questions: [{ id: "start", text: "Things already on the list", hint: "One per line", type: "area", value: "Feed the cat\nPack my bag\nPractice piano" }],
+        js: function (a) {
+          const items = String(a.start).split("\n").map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 30);
+          return "let items = JSON.parse(localStorage.getItem(\"todo\") || \"null\") || " + safeJson(items.map(function (t) { return { text: t, done: false }; })) + ";\nfunction show() {\n  const list = document.getElementById(\"list\");\n  list.innerHTML = \"\";\n  items.forEach(function (item, i) {\n    const li = document.createElement(\"li\");\n    li.textContent = (item.done ? \"✅ \" : \"⬜ \") + item.text;\n    li.style.textDecoration = item.done ? \"line-through\" : \"none\";\n    li.addEventListener(\"click\", function () { items[i].done = !items[i].done; show(); });\n    list.append(li);\n  });\n  localStorage.setItem(\"todo\", JSON.stringify(items));\n}\ndocument.getElementById(\"form\").addEventListener(\"submit\", function (e) {\n  e.preventDefault();\n  const box = document.getElementById(\"newItem\");\n  if (box.value.trim()) items.push({ text: box.value.trim(), done: false });\n  box.value = \"\"; show();\n});\nshow();";
+        },
+        html: function () { return "<form id=\"form\"><input id=\"newItem\" placeholder=\"Add something\"> <button>Add</button></form>\n<ul id=\"list\"></ul>\n<p class=\"small\">Tap a line to tick it off.</p>"; } }
+    };
+    // Answers as code: like JSON, but "<" is written as \u003c so a typed closing script tag can't end the app's code early
+    function safeJson(value) { return JSON.stringify(value).replace(/</g, "\\u003c"); }
+    function escapeHtml(text) { return String(text).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+    let kind = "dice", color = COLORS[0], answers = {};
+    function buildPage() {
+      const k = KINDS[kind];
+      const a = {};
+      for (const q of k.questions) a[q.id] = answers[q.id] !== undefined ? answers[q.id] : q.value;
+      const title = (el("appName").value.trim() || k.name).slice(0, 30), emoji = (el("appEmoji").value.trim() || k.icon).slice(0, 4);
+      return "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>" + escapeHtml(title) + "</title>\n<style>\n" +
+        "body { font-family: sans-serif; text-align: center; padding: 20px; background: " + color + "22; color: #222; }\n" +
+        "h1 { color: " + color + "; }\n" +
+        "button { font-size: 20px; padding: 10px 18px; border: none; border-radius: 12px; background: " + color + "; color: white; cursor: pointer; margin: 4px; }\n" +
+        "input { font-size: 18px; padding: 8px; border-radius: 10px; border: 2px solid " + color + "; }\n" +
+        ".big { font-size: 56px; font-weight: bold; margin: 16px 0; }\n.mid { font-size: 24px; }\n.small { font-size: 14px; color: #666; }\n" +
+        "ul { list-style: none; padding: 0; font-size: 20px; } li { padding: 6px; cursor: pointer; }\n" +
+        "</style>\n</head>\n<body>\n<h1>" + escapeHtml(emoji) + " " + escapeHtml(title) + "</h1>\n" + k.html(a) + "\n<script>\n" + k.js(a) + "\n<\/script>\n</body>\n</html>\n";
+    }
+    // The preview box can't use this page's saved data, so it gets a pretend notebook (only in the preview)
+    const SHIM = "<script>try{localStorage.getItem('x')}catch(e){var m={};Object.defineProperty(window,'localStorage',{value:{getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]}}})}<\/script>";
+    let timer = null;
+    function refresh() {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        const page = buildPage();
+        el("preview").srcdoc = page.replace("<head>", "<head>" + SHIM);
+        el("codeView").value = page;
+      }, 250);
+    }
+
+    function drawKinds() {
+      el("kinds").textContent = "";
+      for (const key in KINDS) {
+        const b = document.createElement("button");
+        b.className = "kind" + (key === kind ? " on" : "");
+        b.innerHTML = '<span class="big"></span><span></span>';
+        b.firstChild.textContent = KINDS[key].icon; b.lastChild.textContent = KINDS[key].label;
+        b.addEventListener("click", function () { kind = key; answers = {}; el("appName").value = KINDS[key].name; el("appEmoji").value = KINDS[key].icon; drawKinds(); drawQuestions(); refresh(); });
+        el("kinds").append(b);
+      }
+    }
+    function drawQuestions() {
+      const box = el("questions"); box.textContent = "";
+      for (const q of KINDS[kind].questions) {
+        const label = document.createElement("label"); label.className = "q"; label.textContent = q.text;
+        if (q.hint) { const h = document.createElement("span"); h.className = "hint"; h.textContent = q.hint; label.append(h); }
+        let input;
+        if (q.type === "select") { input = document.createElement("select"); for (const o of q.options) input.append(new Option(o, o)); }
+        else if (q.type === "area") { input = document.createElement("textarea"); input.rows = 5; input.maxLength = 2000; }
+        else { input = document.createElement("input"); input.type = q.type === "number" ? "number" : "text"; input.maxLength = 60; }
+        input.value = answers[q.id] !== undefined ? answers[q.id] : q.value;
+        input.addEventListener("input", function () { answers[q.id] = input.value; refresh(); });
+        input.addEventListener("change", function () { answers[q.id] = input.value; refresh(); });
+        label.append(input); box.append(label);
+      }
+    }
+    for (const c of COLORS) {
+      const b = document.createElement("button"); b.style.background = c; b.title = "Use this color"; b.className = c === color ? "on" : "";
+      b.addEventListener("click", function () { color = c; for (const o of el("colors").children) o.classList.toggle("on", o === b); refresh(); });
+      el("colors").append(b);
+    }
+    el("appName").addEventListener("input", refresh);
+    el("appEmoji").addEventListener("input", refresh);
+
+    el("downloadBtn").addEventListener("click", function () {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([buildPage()], { type: "text/html" }));
+      a.download = (el("appName").value.trim() || "my-app").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".html";
+      a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      el("note").textContent = "⬇ Downloaded " + a.download + ". Open it in any browser: it's a real app you made!";
+    });
+    el("codeBtn").addEventListener("click", function () {
+      const hidden = el("codeView").classList.toggle("hidden");
+      el("codeHint").classList.toggle("hidden", hidden);
+      this.textContent = hidden ? "👀 See the code" : "🙈 Hide the code";
+      el("codeView").value = buildPage();
+    });
+
+    function loadMine() { try { const v = JSON.parse(localStorage.getItem("amAppMaker") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+    function storeMine(list) { try { localStorage.setItem("amAppMaker", JSON.stringify(list.slice(0, 30))); return true; } catch (e) { return false; } }
+    function drawMine() {
+      const box = el("mine"); box.textContent = "";
+      const list = loadMine();
+      if (!list.length) { box.innerHTML = "<li>None saved yet.</li>"; return; }
+      list.forEach(function (m, i) {
+        const li = document.createElement("li");
+        const open = document.createElement("button"); open.className = "btn small ghost"; open.textContent = (m.emoji || KINDS[m.kind].icon) + " " + m.name;
+        open.addEventListener("click", function () {
+          if (!KINDS[m.kind]) return;
+          kind = m.kind; answers = m.answers || {}; color = m.color || COLORS[0];
+          el("appName").value = m.name; el("appEmoji").value = m.emoji || "";
+          [...el("colors").children].forEach(function (o, i) { o.classList.toggle("on", COLORS[i] === color); });
+          drawKinds(); drawQuestions(); refresh();
+        });
+        const del = document.createElement("button"); del.className = "btn small ghost"; del.textContent = "🗑";
+        del.addEventListener("click", function () { if (!confirm("Delete " + m.name + "?")) return; const l = loadMine(); l.splice(i, 1); storeMine(l); drawMine(); });
+        li.append(open, " ", del); box.append(li);
+      });
+    }
+    el("saveBtn").addEventListener("click", function () {
+      const list = loadMine().filter(function (m) { return m.name !== el("appName").value.trim(); });
+      list.unshift({ kind: kind, name: el("appName").value.trim() || KINDS[kind].name, emoji: el("appEmoji").value.trim(), color: color, answers: Object.assign({}, answers) });
+      el("note").textContent = storeMine(list) ? "⭐ Saved! It's in My apps below." : "Couldn't save in this browser.";
+      drawMine();
+    });
+
+    el("appName").value = KINDS[kind].name; el("appEmoji").value = KINDS[kind].icon;
+    drawKinds(); drawQuestions(); drawMine(); refresh();
+  </script>
+</body>
+</html>
