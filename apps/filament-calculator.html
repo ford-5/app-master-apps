@@ -3,130 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Filament Calculator</title>
-  <meta name="description" content="How much plastic is left on a 3D printer spool, how many meters that is, and how many more prints it can make.">
-  <meta name="theme-color" content="#0f0b2e">
-  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <title>Filament Calculator moved</title>
+  <!-- The Filament Calculator now lives inside Print Forge (🖨️ Print tab), so this page sends you there. -->
+  <meta http-equiv="refresh" content="0; url=https://ford-5.github.io/print-forge/?tab=print">
+  <script>location.replace("https://ford-5.github.io/print-forge/?tab=print");</script>
   <link rel="stylesheet" href="../style.css">
-  <style>
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-    .grid2 label { display: grid; gap: 4px; font-weight: 600; }
-    .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
-    .result { background: var(--bg); border-radius: 14px; padding: 12px; text-align: center; }
-    .result b { display: block; font-size: 1.6rem; }
-    .spool-bar { height: 22px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 10px; }
-    .spool-bar div { height: 100%; background: linear-gradient(90deg, var(--teal), var(--gold)); }
-    .spools { display: grid; gap: 6px; }
-    .spool { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
-    .spool span { flex: 1 1 160px; }
-  </style>
 </head>
 <body>
-  <header class="topbar">
-    <img src="../icons/icon.svg" alt="">
-    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
-    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
-  </header>
-
-  <main>
-    <h1>🧵 Filament Calculator</h1>
-    <p class="lead">Put your spool on a kitchen scale and type what it weighs. It works out how much plastic is left, how many meters, and how many more prints you can make.</p>
-
-    <section class="card">
-      <div class="grid2">
-        <label>Spool name <input id="name" maxlength="30" placeholder="e.g. Red PLA"></label>
-        <label>Plastic type
-          <select id="material">
-            <option value="1.24">PLA</option><option value="1.27">PETG</option><option value="1.04">ABS</option>
-            <option value="1.07">ASA</option><option value="1.21">TPU (flexible)</option><option value="1.30">PLA+ / silk PLA</option>
-          </select></label>
-        <label>Thickness
-          <select id="diameter"><option value="1.75" selected>1.75 mm (most printers)</option><option value="2.85">2.85 mm</option></select></label>
-        <label>Spool weighs now (g) <input id="weighs" type="number" min="0" step="1" placeholder="e.g. 640"></label>
-        <label>Empty spool weighs (g) <input id="empty" type="number" min="0" step="1" value="200"></label>
-        <label>Full spool had (g of plastic) <input id="full" type="number" min="1" step="1" value="1000"></label>
-        <label>Spool cost <input id="cost" type="number" min="0" step="0.01" value="20"></label>
-        <label>A print I want to make (g) <input id="printG" type="number" min="1" step="1" value="12"></label>
-      </div>
-      <p class="hint">Don't know the empty spool weight? Most plastic spools are about 200 g, cardboard ones about 150 g. Print Forge tells you how many grams a model needs.</p>
-      <div class="spool-bar"><div id="bar" style="width: 0"></div></div>
-      <div class="results">
-        <div class="result"><b id="leftG">–</b>plastic left</div>
-        <div class="result"><b id="leftM">–</b>meters left</div>
-        <div class="result"><b id="prints">–</b>more prints of that size</div>
-        <div class="result"><b id="perPrint">–</b>plastic cost per print</div>
-      </div>
-      <div class="row" style="margin-top: 10px;"><button class="btn" id="saveBtn">💾 Save this spool</button><span id="note" class="hint" role="status"></span></div>
-    </section>
-
-    <h2 class="section-title">🧵 My spools</h2>
-    <div class="spools" id="spools"></div>
-    <p class="hint" id="noSpools">No spools saved yet.</p>
-  </main>
-
-  <footer>App Master Apps · saved only in this browser</footer>
-
-  <script>
-    const el = function (id) { return document.getElementById(id); };
-    const FIELDS = ["name", "material", "diameter", "weighs", "empty", "full", "cost", "printG"];
-
-    // The math: plastic left = scale reading − empty spool. Length = volume ÷ the filament's cross-section.
-    // grams ÷ density (g per cm³) = cm³; a 1.75 mm filament has a circle of π × 0.0875² cm² at its end.
-    function work() {
-      const left = Math.max(0, Number(el("weighs").value) - Number(el("empty").value));
-      const density = Number(el("material").value);
-      const radiusCm = Number(el("diameter").value) / 20;
-      const meters = left / density / (Math.PI * radiusCm * radiusCm) / 100;
-      const full = Math.max(1, Number(el("full").value));
-      const printG = Math.max(1, Number(el("printG").value));
-      const perGram = Number(el("cost").value) / full;
-      const hasWeight = el("weighs").value !== "";
-      el("leftG").textContent = hasWeight ? Math.round(left) + " g" : "–";
-      el("leftM").textContent = hasWeight ? meters.toFixed(1) + " m" : "–";
-      el("prints").textContent = hasWeight ? Math.floor(left / printG) : "–";
-      el("perPrint").textContent = "$" + (perGram * printG).toFixed(2);
-      el("bar").style.width = hasWeight ? Math.min(100, left / full * 100).toFixed(1) + "%" : "0";
-      return { left: left, meters: meters };
-    }
-    for (const id of FIELDS) el(id).addEventListener("input", work);
-
-    function loadSpools() { try { const v = JSON.parse(localStorage.getItem("amSpools") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-    function saveSpools(list) { try { localStorage.setItem("amSpools", JSON.stringify(list.slice(0, 40))); } catch (e) { /* this visit only */ } }
-    function drawSpools() {
-      const box = el("spools");
-      box.textContent = "";
-      const list = loadSpools();
-      el("noSpools").classList.toggle("hidden", list.length > 0);
-      list.forEach(function (sp, i) {
-        const row = document.createElement("div");
-        row.className = "spool";
-        const text = document.createElement("span");
-        text.textContent = "🧵 " + sp.values.name + " · " + sp.left + " g left (" + sp.meters + " m) · " + sp.when;
-        const open = document.createElement("button");
-        open.className = "btn ghost small"; open.textContent = "✏️ Open";
-        open.addEventListener("click", function () { for (const id of FIELDS) if (sp.values[id] !== undefined) el(id).value = sp.values[id]; work(); window.scrollTo({ top: 0, behavior: "smooth" }); });
-        const remove = document.createElement("button");
-        remove.className = "btn ghost small"; remove.textContent = "🗑";
-        remove.addEventListener("click", function () { const all = loadSpools(); all.splice(i, 1); saveSpools(all); drawSpools(); });
-        row.append(text, open, remove);
-        box.append(row);
-      });
-    }
-    el("saveBtn").addEventListener("click", function () {
-      if (el("weighs").value === "") { el("note").textContent = "Type what the spool weighs first."; return; }
-      const r = work();
-      const values = {};
-      for (const id of FIELDS) values[id] = el(id).value;
-      values.name = values.name.trim().slice(0, 30) || "My spool";
-      const list = loadSpools().filter(function (sp) { return sp.values.name !== values.name; });   // same name = update it
-      list.unshift({ values: values, left: Math.round(r.left), meters: r.meters.toFixed(1), when: new Date().toLocaleDateString() });
-      saveSpools(list);
-      el("note").textContent = "💾 Saved " + values.name + ".";
-      drawSpools();
-    });
-    work();
-    drawSpools();
-  </script>
+  <main><p>🧵 The Filament Calculator moved into <a href="https://ford-5.github.io/print-forge/?tab=print">Print Forge (🖨️ Print tab)</a>.</p></main>
 </body>
 </html>

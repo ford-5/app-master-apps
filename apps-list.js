@@ -19,7 +19,7 @@ const APPS = [
   [5, "🎵", "Music Box", "Make your own tunes for battles and taverns", "dt"],
   [6, "📜", "Quest Board", "Chores and homework become quests with gold and XP", "home", "apps/quest-board.html"],
   [7, "🖨️", "Print Tracker", "Photos and notes about everything you've printed", "pf"],
-  [8, "🧵", "Filament Calculator", "How much plastic is left on a spool", "pf", "apps/filament-calculator.html"],
+  [8, "🧵", "Filament Calculator", "✅ Now in Print Forge's 🖨️ Print tab", "pf", "https://ford-5.github.io/print-forge/?tab=print"],
   [9, "🖌️", "Paint Planner", "Plan colors for your minis from your own paints", "pf"],
   [10, "🏰", "Terrain Forge", "Printable walls, doors, trees and bridges on a grid", "pf"],
   [11, "🖼️", "Thumbnail Maker", "Big text, the crown logo and bright colors", "creator", "apps/thumbnail-maker.html"],
