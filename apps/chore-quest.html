@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chore Quest Party</title>
+  <meta name="description" content="Chores earn gold, gold hires treats. Everyone's chores also fill a shared party quest, like a pizza night.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .hero { border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 10px; text-align: center; cursor: pointer; font: inherit; }
+    .hero.on { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold); }
+    .hero .face { font-size: 2.2rem; display: block; }
+    .hero .gold { font-weight: 800; font-size: 1.2rem; display: block; }
+    .hero .rank { font-size: 0.8rem; color: var(--soft); }
+    .chores, .treats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+    .chore, .treat { display: flex; justify-content: space-between; align-items: center; gap: 6px; border: 2px solid var(--line); border-radius: 12px;
+                     background: var(--card); color: var(--ink); padding: 10px; cursor: pointer; font: inherit; text-align: left; }
+    .chore:hover, .treat:hover { border-color: var(--gold); }
+    .chore b, .treat b { white-space: nowrap; }
+    .treat.cant { opacity: 0.45; }
+    .x { border: none; background: none; cursor: pointer; font-size: 0.9rem; color: var(--soft); padding: 0 2px; }
+    .hero .x { display: block; margin: 4px auto 0; width: fit-content; }
+    .bar { height: 22px; border-radius: 11px; background: var(--bg); overflow: hidden; border: 2px solid var(--line); }
+    .bar > div { height: 100%; background: linear-gradient(90deg, var(--teal), var(--gold)); transition: width 0.4s; }
+    #log li { margin: 3px 0; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+    .burst { animation: pop 0.5s; }
+    @keyframes pop { 50% { transform: scale(1.12); } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🧹 Chore Quest Party</h1>
+    <p class="lead">Every chore is a quest. Quests earn gold, and gold hires treats from the Treat Tavern. Everybody's quests also fill the party quest bar!</p>
+
+    <section class="card">
+      <h2 style="margin-top: 0;">🧙 Who did it?</h2>
+      <div class="heroes" id="heroes"></div>
+      <div class="row" style="margin-top: 8px;">
+        <input id="newHero" maxlength="16" placeholder="Add someone: name" aria-label="New person's name">
+        <select id="newFace" aria-label="Their picture"><option>🧙</option><option>🧝</option><option>🦸</option><option>🧚</option><option>🐉</option><option>🦊</option><option>🐱</option><option>🐶</option><option>🤖</option><option>👑</option></select>
+        <button class="btn small" id="addHero">➕ Add</button>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top: 12px;">
+      <h2 style="margin-top: 0;">🎉 Party quest: <span id="goalName"></span></h2>
+      <div class="bar"><div id="goalBar"></div></div>
+      <p class="hint" id="goalText"></p>
+      <details>
+        <summary class="hint">✏️ Change the party quest</summary>
+        <div class="row">
+          <input id="goalNew" maxlength="40" placeholder="e.g. Pizza night" aria-label="Party quest reward">
+          <label class="hint">Quests needed <input id="goalNeed" type="number" min="5" max="500" value="40" style="width: 80px;"></label>
+          <button class="btn small" id="goalSet">Set it</button>
+        </div>
+      </details>
+    </section>
+
+    <div class="grid2" style="margin-top: 12px;">
+      <section class="card">
+        <h2 style="margin-top: 0;">📜 Quest board <span class="hint" id="whoFor"></span></h2>
+        <div class="chores" id="chores"></div>
+        <details style="margin-top: 8px;">
+          <summary class="hint">➕ Add a quest</summary>
+          <div class="row">
+            <input id="choreName" maxlength="30" placeholder="e.g. 🌱 Water the plants" aria-label="Quest name">
+            <label class="hint">Gold <input id="choreGold" type="number" min="1" max="100" value="5" style="width: 70px;"></label>
+            <button class="btn small" id="addChore">Add</button>
+          </div>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2 style="margin-top: 0;">🍺 Treat Tavern</h2>
+        <div class="treats" id="treats"></div>
+        <details style="margin-top: 8px;">
+          <summary class="hint">➕ Add a treat</summary>
+          <div class="row">
+            <input id="treatName" maxlength="30" placeholder="e.g. 🍦 Ice cream" aria-label="Treat name">
+            <label class="hint">Costs <input id="treatGold" type="number" min="1" max="500" value="25" style="width: 70px;"></label>
+            <button class="btn small" id="addTreat">Add</button>
+          </div>
+        </details>
+        <p class="hint">A grown-up says yes before a treat is hired. 😉</p>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top: 12px;">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin: 0;">📖 Adventure log</h2>
+        <button class="btn small ghost" id="undoBtn">↩ Undo last</button>
+      </div>
+      <ul id="log" class="hint"></ul>
+    </section>
+  </main>
+
+  <footer>App Master Apps · saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const RANKS = [[0, "Apprentice"], [10, "Squire"], [25, "Knight"], [50, "Hero"], [100, "Champion"], [200, "Legend"]];
+    const START = {
+      heroes: [],
+      chores: [["🛏️ Make your bed", 3], ["🧸 Tidy your room", 8], ["🍽️ Set the table", 4], ["🧽 Do the dishes", 8], ["🗑️ Take out the trash", 5],
+               ["🐾 Feed the pet", 3], ["👕 Put laundry away", 6], ["🌱 Water the plants", 3], ["📚 Homework done", 6], ["🧹 Sweep the floor", 6]],
+      treats: [["📺 30 min screen time", 20], ["🍕 Pick what's for dinner", 50], ["🌙 Stay up 15 min later", 30], ["🍦 A sweet treat", 25],
+               ["🎲 Pick the family game", 15], ["🎬 Pick the movie", 40]],
+      goal: { name: "🍕 Pizza night", need: 40, done: 0 },
+      log: []
+    };
+    let data;
+    try { data = JSON.parse(localStorage.getItem("amChoreQuest") || "null"); } catch (e) { data = null; }
+    if (!data || !Array.isArray(data.heroes)) data = JSON.parse(JSON.stringify(START));
+    let picked = data.heroes.length ? 0 : -1;
+    function save() { try { localStorage.setItem("amChoreQuest", JSON.stringify(data)); } catch (e) { /* this visit only */ } }
+    function rankOf(quests) { let r = RANKS[0][1]; for (const [n, name] of RANKS) if (quests >= n) r = name; return r; }
+    function nextRank(quests) { const n = RANKS.find(function (r) { return r[0] > quests; }); return n ? (n[0] - quests) + " more to " + n[1] : "top rank!"; }
+    function addLog(text, undo) { data.log.unshift({ text: text, when: new Date().toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }), undo: undo }); data.log = data.log.slice(0, 40); }
+
+    function draw() {
+      const hb = el("heroes"); hb.textContent = "";
+      if (!data.heroes.length) hb.innerHTML = '<p class="hint">Add everyone in the family below, then tap a name before ticking off a quest.</p>';
+      data.heroes.forEach(function (h, i) {
+        const b = document.createElement("button");
+        b.className = "hero" + (i === picked ? " on" : "");
+        b.innerHTML = '<span class="face"></span><strong></strong><span class="gold"></span><span class="rank"></span>';
+        b.querySelector(".face").textContent = h.face;
+        b.querySelector("strong").textContent = h.name;
+        b.querySelector(".gold").textContent = "🪙 " + h.gold;
+        b.querySelector(".rank").textContent = rankOf(h.quests) + " · " + h.quests + " quest" + (h.quests === 1 ? "" : "s");
+        b.title = nextRank(h.quests);
+        b.addEventListener("click", function () { picked = i; draw(); });
+        const x = document.createElement("span"); x.className = "x"; x.textContent = "✖"; x.title = "Remove " + h.name;
+        x.addEventListener("click", function (e) { e.stopPropagation(); if (!confirm("Remove " + h.name + " and their gold?")) return; data.heroes.splice(i, 1); picked = data.heroes.length ? 0 : -1; save(); draw(); });
+        b.append(x);
+        hb.append(b);
+      });
+      const who = data.heroes[picked];
+      el("whoFor").textContent = who ? "for " + who.face + " " + who.name : "(add someone first)";
+
+      const cb = el("chores"); cb.textContent = "";
+      data.chores.forEach(function (c, i) {
+        const b = document.createElement("button"); b.className = "chore";
+        const name = document.createElement("span"); name.textContent = c[0];
+        const g = document.createElement("b"); g.textContent = "+" + c[1] + " 🪙";
+        const x = document.createElement("span"); x.className = "x"; x.textContent = "✖"; x.title = "Remove this quest";
+        x.addEventListener("click", function (e) { e.stopPropagation(); data.chores.splice(i, 1); save(); draw(); });
+        b.append(name, g, x);
+        b.addEventListener("click", function () { doChore(c, b); });
+        cb.append(b);
+      });
+
+      const tb = el("treats"); tb.textContent = "";
+      data.treats.forEach(function (t, i) {
+        const b = document.createElement("button"); b.className = "treat" + (who && who.gold >= t[1] ? "" : " cant");
+        const name = document.createElement("span"); name.textContent = t[0];
+        const g = document.createElement("b"); g.textContent = t[1] + " 🪙";
+        const x = document.createElement("span"); x.className = "x"; x.textContent = "✖"; x.title = "Remove this treat";
+        x.addEventListener("click", function (e) { e.stopPropagation(); data.treats.splice(i, 1); save(); draw(); });
+        b.append(name, g, x);
+        b.addEventListener("click", function () { hireTreat(t); });
+        tb.append(b);
+      });
+
+      const goal = data.goal, pct = Math.min(100, Math.round(goal.done / goal.need * 100));
+      el("goalName").textContent = goal.name;
+      el("goalBar").style.width = pct + "%";
+      el("goalText").textContent = goal.done >= goal.need ? "🎉 The party did it! Time for " + goal.name + "! (Set a new party quest below.)" : goal.done + " of " + goal.need + " quests done by everyone together · " + (goal.need - goal.done) + " to go";
+
+      el("log").innerHTML = "";
+      for (const entry of data.log.slice(0, 15)) { const li = document.createElement("li"); li.textContent = entry.when + " · " + entry.text; el("log").append(li); }
+      if (!data.log.length) el("log").innerHTML = "<li>Nothing yet: tick off your first quest!</li>";
+      el("undoBtn").disabled = !data.log.length || !data.log[0].undo;
+    }
+
+    function doChore(c, button) {
+      const who = data.heroes[picked];
+      if (!who) { alert("Add someone first, then tap their name."); return; }
+      const before = rankOf(who.quests);
+      who.gold += c[1]; who.quests += 1; data.goal.done += 1;
+      const after = rankOf(who.quests);
+      addLog(who.face + " " + who.name + " did " + c[0] + " (+" + c[1] + " 🪙)" + (after !== before ? " and became a " + after + "! 🎖️" : ""), { kind: "chore", who: who.name, gold: c[1] });
+      save(); draw();
+      if (button) { const again = el("heroes").children[picked]; if (again) again.classList.add("burst"); }
+    }
+    function hireTreat(t) {
+      const who = data.heroes[picked];
+      if (!who) { alert("Add someone first, then tap their name."); return; }
+      if (who.gold < t[1]) { alert(who.name + " needs " + (t[1] - who.gold) + " more gold for " + t[0] + ". Time for another quest!"); return; }
+      if (!confirm(who.name + " hires " + t[0] + " for " + t[1] + " gold? (A grown-up says yes!)")) return;
+      who.gold -= t[1];
+      addLog(who.face + " " + who.name + " hired " + t[0] + " (−" + t[1] + " 🪙)", { kind: "treat", who: who.name, gold: t[1] });
+      save(); draw();
+    }
+    el("undoBtn").addEventListener("click", function () {
+      const last = data.log[0];
+      if (!last || !last.undo) return;
+      const who = data.heroes.find(function (h) { return h.name === last.undo.who; });
+      if (who) {
+        if (last.undo.kind === "chore") { who.gold = Math.max(0, who.gold - last.undo.gold); who.quests = Math.max(0, who.quests - 1); data.goal.done = Math.max(0, data.goal.done - 1); }
+        else who.gold += last.undo.gold;
+      }
+      data.log.shift(); save(); draw();
+    });
+    el("addHero").addEventListener("click", function () {
+      const name = el("newHero").value.trim().slice(0, 16);
+      if (!name) return;
+      if (data.heroes.some(function (h) { return h.name.toLowerCase() === name.toLowerCase(); })) { alert(name + " is already in the party."); return; }
+      data.heroes.push({ name: name, face: el("newFace").value, gold: 0, quests: 0 });
+      picked = data.heroes.length - 1; el("newHero").value = ""; save(); draw();
+    });
+    el("newHero").addEventListener("keydown", function (e) { if (e.key === "Enter") el("addHero").click(); });
+    el("addChore").addEventListener("click", function () {
+      const name = el("choreName").value.trim().slice(0, 30), gold = Math.min(Math.max(Math.round(Number(el("choreGold").value)) || 1, 1), 100);
+      if (!name) return;
+      data.chores.push([name, gold]); el("choreName").value = ""; save(); draw();
+    });
+    el("addTreat").addEventListener("click", function () {
+      const name = el("treatName").value.trim().slice(0, 30), gold = Math.min(Math.max(Math.round(Number(el("treatGold").value)) || 1, 1), 500);
+      if (!name) return;
+      data.treats.push([name, gold]); el("treatName").value = ""; save(); draw();
+    });
+    el("goalSet").addEventListener("click", function () {
+      const name = el("goalNew").value.trim().slice(0, 40) || data.goal.name;
+      data.goal = { name: name, need: Math.min(Math.max(Math.round(Number(el("goalNeed").value)) || 40, 5), 500), done: 0 };
+      addLog("🎉 New party quest: " + name, null); save(); draw();
+    });
+    draw();
+  </script>
+</body>
+</html>
