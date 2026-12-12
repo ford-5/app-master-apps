@@ -58,5 +58,5 @@ const APPS = [
   [44, "🏅", "Medal Forge", "✅ Now in Print Forge: 📷 Photo & makers → 🏅 Or make a medal", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
   [45, "🔊", "Sound Board", "✅ Now in Dragon Table: GM screen → 🔊 Sound board", "dt", "https://ford-5.github.io/dragon-table/dm.html"],
   [46, "🖌️", "Mini Painter", "Paint a mini on screen before you print it", "pf"],
-  [47, "🧑‍💻", "Code Kit", "Everything for coding, plus ready-made code to copy", "code"]
+  [47, "🧑‍💻", "Code Kit", "Ready-made code to copy, explained, with a live preview and a bug detective", "code", "apps/code-kit.html"]
 ];

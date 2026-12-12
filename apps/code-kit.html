@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Code Kit</title>
+  <meta name="description" content="Everything for coding in one place: ready-made code to copy, explained in plain words, a live preview, a bug detective and your own saved snippets.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .kit { display: grid; grid-template-columns: minmax(230px, 0.8fr) minmax(0, 1.6fr); gap: 14px; align-items: start; }
+    @media (max-width: 860px) { .kit { grid-template-columns: 1fr; } }
+    .snips { display: grid; gap: 6px; max-height: 70vh; overflow: auto; padding-right: 4px; }
+    .snip { text-align: left; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); padding: 8px 10px; cursor: pointer; font: inherit; }
+    .snip strong { display: block; }
+    .snip span { color: var(--soft); font-size: 0.82rem; }
+    .snip.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+    .snip.mine { border-style: dashed; }
+    .explain ol { padding-left: 20px; margin: 6px 0; }
+    .explain li { margin: 4px 0; }
+    .explain code, .bugs code { background: var(--bg); padding: 1px 5px; border-radius: 5px; }
+    .challenge { border-left: 4px solid var(--gold); padding: 6px 10px; margin: 8px 0; background: var(--bg); border-radius: 0 8px 8px 0; }
+    .work { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 1100px) { .work { grid-template-columns: 1fr; } }
+    #code { width: 100%; min-height: 380px; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; tab-size: 2; white-space: pre; box-sizing: border-box;
+            background: #120d30; color: #e9e4ff; border: 2px solid var(--line); border-radius: 12px; padding: 10px; resize: vertical; }
+    #preview { width: 100%; min-height: 380px; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
+    .bugs li { margin: 4px 0; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badges .badge.off { opacity: 0.35; filter: grayscale(1); }
+    .tabs-mini { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .tabs-mini .btn.on { background: var(--gold); color: #2a1a00; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🧑‍💻 Code Kit</h1>
+    <p class="lead">Ready-made code you can copy, explained in plain words. Try it on the right and see it work straight away, snap pieces together into your own little app, then download it.</p>
+
+    <div class="kit">
+      <section class="card">
+        <div class="tabs-mini">
+          <button class="btn small on" id="showReady">📚 Ready-made</button>
+          <button class="btn small ghost" id="showMine">⭐ My snippets</button>
+        </div>
+        <input id="find" placeholder="🔎 What do you want to make?" aria-label="Find a snippet" style="width: 100%; box-sizing: border-box; margin-bottom: 8px;">
+        <div class="snips" id="snips"></div>
+      </section>
+
+      <div>
+        <section class="card explain" id="explain">
+          <h2 id="exTitle" style="margin-top: 0;"></h2>
+          <p id="exWhat"></p>
+          <ol id="exLines"></ol>
+          <p class="challenge" id="exChallenge"></p>
+          <div class="row">
+            <button class="btn" id="tryBtn">▶ Try it</button>
+            <button class="btn ghost" id="addBtn" title="Adds this piece to the page you're building, so pieces snap together">➕ Add to my page</button>
+            <button class="btn ghost" id="copyBtn">📋 Copy the code</button>
+            <button class="btn ghost small hidden" id="deleteMineBtn">🗑 Delete</button>
+          </div>
+          <p class="hint" id="note" role="status"></p>
+        </section>
+
+        <section class="card" style="margin-top: 12px;">
+          <div class="row" style="justify-content: space-between;">
+            <h2 style="margin: 0;">✏️ My page</h2>
+            <div class="row">
+              <button class="btn small ghost" id="newPageBtn">🧽 Start fresh</button>
+              <button class="btn small ghost" id="bugBtn">🔍 Bug detective</button>
+              <button class="btn small ghost" id="saveMineBtn">⭐ Save as my snippet</button>
+              <button class="btn small" id="downloadBtn">⬇ Download the page</button>
+            </div>
+          </div>
+          <p class="hint">Change the code on the left: the preview on the right updates by itself.</p>
+          <div class="work">
+            <textarea id="code" spellcheck="false" aria-label="Your code"></textarea>
+            <iframe id="preview" title="Your page, working" sandbox="allow-scripts allow-modals"></iframe>
+          </div>
+          <ul class="bugs hint" id="bugs"></ul>
+        </section>
+
+        <section class="card" style="margin-top: 12px;">
+          <h2 style="margin-top: 0;">🏅 Badges</h2>
+          <div class="badges" id="badges"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>App Master Apps · your code stays on this device</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    // Each ready-made snippet: what it's for, the code in three parts (HTML, CSS, JavaScript),
+    // every important line explained, and a challenge to change something.
+    const SNIPPETS = [
+      { id: "button", icon: "🔘", title: "Make a button", what: "A button that counts how many times you click it.",
+        html: '<button id="clicker">Click me!</button>\n<p id="count">Clicks: 0</p>',
+        css: "#clicker { font-size: 20px; padding: 10px 18px; border-radius: 10px; }",
+        js: 'let clicks = 0;\ndocument.getElementById("clicker").addEventListener("click", function () {\n  clicks = clicks + 1;\n  document.getElementById("count").textContent = "Clicks: " + clicks;\n});',
+        lines: ["<code>&lt;button id=\"clicker\"&gt;</code> makes the button. The <code>id</code> is its name, so the code can find it.",
+                "<code>let clicks = 0;</code> makes a box called <code>clicks</code> that starts at 0.",
+                "<code>addEventListener(\"click\", …)</code> means: every time it's clicked, run the code inside.",
+                "<code>clicks = clicks + 1;</code> adds one, then <code>textContent</code> shows the new number."],
+        challenge: "Make each click add 10 instead of 1." },
+      { id: "dice", icon: "🎲", title: "Roll a die", what: "A d20 roller, like the one in Dragon Table.",
+        html: '<button id="roll">🎲 Roll a d20</button>\n<p id="result" style="font-size: 48px;">?</p>',
+        css: "#roll { font-size: 20px; padding: 10px 18px; }",
+        js: 'function rollDie(sides) {\n  return Math.floor(Math.random() * sides) + 1;\n}\ndocument.getElementById("roll").addEventListener("click", function () {\n  const n = rollDie(20);\n  document.getElementById("result").textContent = n === 20 ? n + " ⭐ Critical!" : n;\n});',
+        lines: ["<code>Math.random()</code> gives a number between 0 and 1 (like 0.42).",
+                "Times <code>sides</code> and <code>Math.floor</code> turns it into 0 to 19; <code>+ 1</code> makes it 1 to 20.",
+                "<code>function rollDie(sides)</code> wraps it up so you can roll any die: <code>rollDie(6)</code>, <code>rollDie(100)</code>.",
+                "<code>n === 20 ? … : …</code> is a short if: if it's a 20, add ⭐ Critical!"],
+        challenge: "Change it to roll a d6, and show \"Snake eyes!\" on a 1." },
+      { id: "save", icon: "💾", title: "Save something in the browser", what: "Remembers your name even after you close the page.",
+        html: '<input id="name" placeholder="Your name">\n<button id="saveName">Save</button>\n<p id="hello"></p>',
+        css: "",
+        js: 'const saved = localStorage.getItem("myName");\nif (saved) document.getElementById("hello").textContent = "Welcome back, " + saved + "!";\ndocument.getElementById("saveName").addEventListener("click", function () {\n  const name = document.getElementById("name").value;\n  localStorage.setItem("myName", name);\n  document.getElementById("hello").textContent = "Saved! Hi, " + name + ".";\n});',
+        lines: ["<code>localStorage</code> is a little notebook in the browser that stays after you close the page.",
+                "<code>setItem(\"myName\", name)</code> writes the name in it, under the label <code>myName</code>.",
+                "<code>getItem(\"myName\")</code> reads it back when the page opens again.",
+                "This is how Dragon Table and Print Forge remember your heroes and models."],
+        challenge: "Also save a favorite color, and show it next to the name." },
+      { id: "sound", icon: "🔊", title: "Play a sound", what: "A beep made by the browser, no sound file needed.",
+        html: '<button id="beep">🔊 Beep</button>',
+        css: "#beep { font-size: 20px; padding: 10px 18px; }",
+        js: 'document.getElementById("beep").addEventListener("click", function () {\n  const audio = new AudioContext();\n  const tone = audio.createOscillator();\n  tone.frequency.value = 440;\n  tone.connect(audio.destination);\n  tone.start();\n  tone.stop(audio.currentTime + 0.3);\n});',
+        lines: ["<code>AudioContext</code> is the browser's sound maker.",
+                "An <code>oscillator</code> makes a tone. <code>frequency</code> is how high it is: 440 is the note A.",
+                "<code>connect(audio.destination)</code> sends it to the speakers.",
+                "<code>stop(… + 0.3)</code> stops it after 0.3 seconds."],
+        challenge: "Make a higher beep (try 880), and make it last 1 second." },
+      { id: "canvas", icon: "🖍️", title: "Draw on a canvas", what: "Draw with your mouse or finger.",
+        html: '<canvas id="pad" width="300" height="200"></canvas>',
+        css: "#pad { border: 2px solid #333; border-radius: 8px; touch-action: none; }",
+        js: 'const pad = document.getElementById("pad");\nconst pen = pad.getContext("2d");\nlet drawing = false;\npen.lineWidth = 4;\npen.strokeStyle = "purple";\npad.addEventListener("pointerdown", function (e) { drawing = true; pen.beginPath(); pen.moveTo(e.offsetX, e.offsetY); });\npad.addEventListener("pointermove", function (e) { if (drawing) { pen.lineTo(e.offsetX, e.offsetY); pen.stroke(); } });\npad.addEventListener("pointerup", function () { drawing = false; });',
+        lines: ["A <code>canvas</code> is a blank picture you can draw on with code.",
+                "<code>getContext(\"2d\")</code> gives you the pen.",
+                "<code>pointerdown</code> = finger or mouse pressed, <code>pointermove</code> = moving, <code>pointerup</code> = let go.",
+                "<code>lineTo</code> and <code>stroke</code> draw a line to where the pointer is now."],
+        challenge: "Change the pen to red and make it thicker (try 10)." },
+      { id: "timer", icon: "⏱️", title: "A countdown timer", what: "Counts down from 10, then says GO!",
+        html: '<p id="clock" style="font-size: 48px;">10</p>\n<button id="startTimer">Start</button>',
+        css: "",
+        js: 'document.getElementById("startTimer").addEventListener("click", function () {\n  let left = 10;\n  document.getElementById("clock").textContent = left;\n  const tick = setInterval(function () {\n    left = left - 1;\n    document.getElementById("clock").textContent = left > 0 ? left : "GO! 🚀";\n    if (left <= 0) clearInterval(tick);\n  }, 1000);\n});',
+        lines: ["<code>setInterval(…, 1000)</code> runs the code every 1000 milliseconds: once a second.",
+                "Each time, <code>left</code> goes down by one and the page shows it.",
+                "<code>clearInterval(tick)</code> stops the ticking when it reaches 0."],
+        challenge: "Make it count down from 30, twice as fast." },
+      { id: "dark", icon: "🌙", title: "A dark mode switch", what: "One button flips the page between light and dark, like the apps' theme switchers.",
+        html: '<button id="themeBtn">🌙 Dark mode</button>\n<p>Some words on the page.</p>',
+        css: "body { transition: background 0.3s; }\nbody.dark { background: #1d1640; color: #fff; }",
+        js: 'document.getElementById("themeBtn").addEventListener("click", function () {\n  document.body.classList.toggle("dark");\n  this.textContent = document.body.classList.contains("dark") ? "☀️ Light mode" : "🌙 Dark mode";\n});',
+        lines: ["The CSS says what <code>body.dark</code> looks like: dark background, white words.",
+                "<code>classList.toggle(\"dark\")</code> adds the class if it's missing, or takes it away if it's there.",
+                "<code>contains(\"dark\")</code> checks which mode it's in, so the button says the right thing."],
+        challenge: "Add a third look: a green \"forest\" mode." },
+      { id: "picker", icon: "🎯", title: "Pick something at random", what: "Picks a random name from a list (who goes first?).",
+        html: '<button id="pick">Who goes first?</button>\n<p id="picked" style="font-size: 28px;"></p>',
+        css: "",
+        js: 'const players = ["Mira", "Bram", "Tess", "Rook"];\ndocument.getElementById("pick").addEventListener("click", function () {\n  const winner = players[Math.floor(Math.random() * players.length)];\n  document.getElementById("picked").textContent = "🎉 " + winner + " goes first!";\n});',
+        lines: ["<code>[\"Mira\", \"Bram\", …]</code> is a list (an <em>array</em>). The first one is number 0.",
+                "<code>players.length</code> is how many are in the list.",
+                "A random number from 0 to length − 1 picks one: <code>players[2]</code> is Tess."],
+        challenge: "Put your own family or friends in the list." },
+      { id: "move", icon: "🏃", title: "Make something move", what: "A ball that bounces across the screen.",
+        html: '<div id="ball"></div>',
+        css: "#ball { width: 40px; height: 40px; border-radius: 50%; background: orange; position: absolute; top: 60px; }",
+        js: 'let x = 0, speed = 3;\nfunction step() {\n  x = x + speed;\n  if (x > window.innerWidth - 40 || x < 0) speed = -speed;\n  document.getElementById("ball").style.left = x + "px";\n  requestAnimationFrame(step);\n}\nstep();',
+        lines: ["<code>x</code> is how far from the left the ball is; <code>speed</code> is how far it moves each time.",
+                "<code>requestAnimationFrame(step)</code> runs <code>step</code> again on the next screen update, about 60 times a second.",
+                "When the ball hits an edge, <code>speed = -speed</code> turns it around."],
+        challenge: "Make the ball faster, and make it purple." },
+      { id: "ask", icon: "💬", title: "Ask a question", what: "Type your answer and the page replies.",
+        html: '<input id="answer" placeholder="What is your favorite animal?">\n<button id="reply">Tell me</button>\n<p id="said"></p>',
+        css: "",
+        js: 'document.getElementById("reply").addEventListener("click", function () {\n  const animal = document.getElementById("answer").value.trim();\n  if (!animal) { document.getElementById("said").textContent = "You didn\'t type anything!"; return; }\n  document.getElementById("said").textContent = "A " + animal + "? Cool! 🐾";\n});',
+        lines: ["<code>.value</code> is what someone typed in the box; <code>.trim()</code> takes off spaces at the ends.",
+                "<code>if (!animal)</code> means: if the box is empty, say so and <code>return</code> (stop here).",
+                "Joining words with <code>+</code> builds the reply."],
+        challenge: "If they type \"dragon\", give a special answer." },
+      { id: "keys", icon: "⌨️", title: "Move with the arrow keys", what: "A box you steer with the keyboard (the start of a game!).",
+        html: '<div id="hero">🧙</div>\n<p>Click here, then use the arrow keys.</p>',
+        css: "#hero { position: absolute; font-size: 40px; left: 100px; top: 80px; }",
+        js: 'let hx = 100, hy = 80;\ndocument.addEventListener("keydown", function (e) {\n  if (e.key === "ArrowLeft") hx -= 10;\n  if (e.key === "ArrowRight") hx += 10;\n  if (e.key === "ArrowUp") hy -= 10;\n  if (e.key === "ArrowDown") hy += 10;\n  const hero = document.getElementById("hero");\n  hero.style.left = hx + "px";\n  hero.style.top = hy + "px";\n});',
+        lines: ["<code>keydown</code> runs every time a key is pressed. <code>e.key</code> says which one.",
+                "Left and right change <code>hx</code>; up and down change <code>hy</code>.",
+                "<code>style.left</code> and <code>style.top</code> move the hero to the new spot."],
+        challenge: "Make the hero move 25 at a time, and add W A S D keys too." },
+      { id: "showhide", icon: "👀", title: "Show and hide", what: "A secret that only shows when you click.",
+        html: '<button id="reveal">Show the secret</button>\n<p id="secret" hidden>🗝️ The treasure is under the old oak tree!</p>',
+        css: "",
+        js: 'document.getElementById("reveal").addEventListener("click", function () {\n  const secret = document.getElementById("secret");\n  secret.hidden = !secret.hidden;\n  this.textContent = secret.hidden ? "Show the secret" : "Hide it again";\n});',
+        lines: ["The <code>hidden</code> word in the HTML hides the paragraph at the start.",
+                "<code>!secret.hidden</code> means \"the opposite\": hidden becomes shown, shown becomes hidden.",
+                "<code>this</code> is the button that was clicked, so its words can change too."],
+        challenge: "Hide the button itself after the secret is shown." }
+    ];
+    const BLANK = '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="UTF-8">\n<title>My page</title>\n<style>\nbody { font-family: sans-serif; padding: 16px; }\n</style>\n</head>\n<body>\n<h1>My page</h1>\n\n<script>\n\n<\/script>\n</body>\n</html>\n';
+
+    // ---- saving: the page you're building, your own snippets, badges ----
+    const store = {
+      get: function (key, fallback) { try { const v = JSON.parse(localStorage.getItem(key)); return v === null ? fallback : v; } catch (e) { return fallback; } },
+      set: function (key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* this visit only */ } }
+    };
+    let mine = store.get("amCodeKitMine", []);
+    if (!Array.isArray(mine)) mine = [];
+    const BADGES = [
+      { id: "try", icon: "▶", name: "First try" }, { id: "copy", icon: "📋", name: "Copy cat" }, { id: "snap3", icon: "🧩", name: "3 pieces snapped" },
+      { id: "edit", icon: "✏️", name: "Changed some code" }, { id: "bug", icon: "🔍", name: "Bug hunter" }, { id: "save", icon: "⭐", name: "Saved a snippet" },
+      { id: "download", icon: "⬇", name: "Made a real file" }
+    ];
+    let earned = store.get("amCodeKitBadges", {});
+    function earn(id) {
+      if (earned[id]) return;
+      earned[id] = true; store.set("amCodeKitBadges", earned); drawBadges();
+      const b = BADGES.find(function (x) { return x.id === id; });
+      if (b) note("🏅 New badge: " + b.icon + " " + b.name + "!");
+    }
+    function drawBadges() {
+      el("badges").textContent = "";
+      for (const b of BADGES) { const s = document.createElement("span"); s.className = "badge" + (earned[b.id] ? "" : " off"); s.textContent = b.icon + " " + b.name; el("badges").append(s); }
+    }
+    function note(text) { el("note").textContent = text; }
+
+    // ---- turning a snippet into a whole page, and snapping a snippet into the page you're building ----
+    function wholePage(s) {
+      return BLANK.replace("<h1>My page</h1>\n", s.html + "\n").replace("padding: 16px; }\n", "padding: 16px; }\n" + (s.css ? s.css + "\n" : "")).replace("<script>\n\n", "<script>\n" + s.js + "\n");
+    }
+    function snapIn(page, s) {
+      let out = page;
+      const styleEnd = out.lastIndexOf("</style>");
+      if (s.css && styleEnd >= 0) out = out.slice(0, styleEnd) + "/* " + s.title + " */\n" + s.css + "\n" + out.slice(styleEnd);
+      const scriptStart = out.lastIndexOf("<script>");
+      if (s.html) out = scriptStart >= 0 ? out.slice(0, scriptStart) + "<!-- " + s.title + " -->\n" + s.html + "\n\n" + out.slice(scriptStart) : out + "\n" + s.html;
+      const scriptEnd = out.lastIndexOf("<\/script>");
+      if (s.js && scriptEnd >= 0) out = out.slice(0, scriptEnd) + "// " + s.title + "\n" + s.js + "\n\n" + out.slice(scriptEnd);
+      return out;
+    }
+
+    // ---- the list on the left ----
+    let showing = "ready", current = SNIPPETS[0];
+    function drawList() {
+      const box = el("snips"), want = el("find").value.trim().toLowerCase();
+      box.textContent = "";
+      const list = showing === "ready" ? SNIPPETS : mine;
+      if (showing === "mine" && !list.length) { box.innerHTML = '<p class="hint">No snippets yet. Build something on the right, then press ⭐ Save as my snippet.</p>'; return; }
+      for (const s of list) {
+        if (want && !(s.title + " " + (s.what || "")).toLowerCase().includes(want)) continue;
+        const b = document.createElement("button");
+        b.className = "snip" + (s === current ? " on" : "") + (showing === "mine" ? " mine" : "");
+        const t = document.createElement("strong"); t.textContent = (s.icon || "⭐") + " " + s.title;
+        const w = document.createElement("span"); w.textContent = s.what || "";
+        b.append(t, w);
+        b.addEventListener("click", function () { current = s; drawList(); drawExplain(); });
+        box.append(b);
+      }
+    }
+    function drawExplain() {
+      const s = current;
+      el("exTitle").textContent = (s.icon || "⭐") + " " + s.title;
+      el("exWhat").textContent = s.what || "";
+      el("exLines").innerHTML = (s.lines || []).map(function (l) { return "<li>" + l + "</li>"; }).join("");   // our own text, written above
+      el("exChallenge").textContent = s.challenge ? "🧪 Try changing it: " + s.challenge : "One of your own snippets.";
+      el("deleteMineBtn").classList.toggle("hidden", !mine.includes(s));
+      note("");
+    }
+
+    // ---- the editor and the live preview ----
+    // The preview box isn't allowed to touch this page's saved data, so it gets a pretend notebook for localStorage.
+    const SHIM = "<script>try{localStorage.getItem('x')}catch(e){var m={};Object.defineProperty(window,'localStorage',{value:{getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}}}})}<\/script>";
+    let runTimer = null;
+    function run() {
+      const code = el("code").value;
+      el("preview").srcdoc = /<head[^>]*>/i.test(code) ? code.replace(/<head[^>]*>/i, function (h) { return h + SHIM; }) : SHIM + code;
+      store.set("amCodeKitPage", code);
+    }
+    el("code").addEventListener("input", function () { clearTimeout(runTimer); runTimer = setTimeout(run, 400); earn("edit"); });
+    el("code").addEventListener("keydown", function (e) {   // Tab puts in two spaces instead of leaving the box
+      if (e.key !== "Tab") return;
+      e.preventDefault();
+      const a = this.selectionStart, b = this.selectionEnd;
+      this.value = this.value.slice(0, a) + "  " + this.value.slice(b);
+      this.selectionStart = this.selectionEnd = a + 2;
+    });
+
+    let snapped = 0;
+    el("tryBtn").addEventListener("click", function () { el("code").value = current.page || wholePage(current); run(); earn("try"); note("▶ It's running on the right. Now try the challenge!"); });
+    el("addBtn").addEventListener("click", function () {
+      el("code").value = current.page ? snapIn(el("code").value, { title: current.title, html: current.page, css: "", js: "" }) : snapIn(el("code").value || BLANK, current);
+      run(); snapped++;
+      if (snapped >= 3) earn("snap3");
+      note("➕ Added " + current.title + " to your page. Add more pieces to build a whole app!");
+    });
+    el("copyBtn").addEventListener("click", function () {
+      const text = current.page || wholePage(current);
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { note("📋 Copied! Paste it into your own file."); earn("copy"); }, function () { note("Couldn't copy: select the code on the right and copy it."); });
+    });
+    el("newPageBtn").addEventListener("click", function () { el("code").value = BLANK; snapped = 0; run(); note("🧽 A fresh, empty page."); });
+    el("saveMineBtn").addEventListener("click", function () {
+      const name = (prompt("Name your snippet:", "My " + (current.title || "snippet")) || "").trim().slice(0, 40);
+      if (!name) return;
+      mine.unshift({ icon: "⭐", title: name, what: "Saved " + new Date().toLocaleDateString(), page: el("code").value });
+      mine = mine.slice(0, 50); store.set("amCodeKitMine", mine);
+      earn("save"); showing = "mine"; setTabs(); drawList();
+    });
+    el("deleteMineBtn").addEventListener("click", function () {
+      if (!confirm("Delete \"" + current.title + "\"?")) return;
+      mine = mine.filter(function (s) { return s !== current; }); store.set("amCodeKitMine", mine);
+      current = SNIPPETS[0]; drawList(); drawExplain();
+    });
+    el("downloadBtn").addEventListener("click", function () {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([el("code").value], { type: "text/html" }));
+      a.download = "my-page.html"; a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      earn("download"); note("⬇ Saved my-page.html: open it in any browser, or send it to your other computer.");
+    });
+
+    // ---- 🔍 the bug detective: common mistakes, with the fix in plain words ----
+    function findBugs(code) {
+      const bugs = [];
+      const lines = code.split("\n");
+      const TYPOS = [[/getElementByID/, "getElementById", "the d in Id is small"], [/documnet|docuemnt|doument\b/, "document", "a spelling slip"], [/fucntion|funtion|functoin/, "function", "a spelling slip"],
+        [/\.lenght/, ".length", "it's l-e-n-g-t-h"], [/addEventListner|addEventlistener/, "addEventListener", "it's add Event Listener, with a capital E and L"], [/\.innerHtml|\.innerhtml/, ".innerHTML", "HTML is all capitals"],
+        [/consol\.log|console\.Log/, "console.log", "a spelling slip"], [/textcontent|TextContent/, "textContent", "a small t and a capital C"], [/Math\.Random|math\.random/, "Math.random", "a capital M, a small r"]];
+      lines.forEach(function (line, i) {
+        for (const [bad, good, why] of TYPOS) if (bad.test(line)) bugs.push("Line " + (i + 1) + ": did you mean <code>" + good + "</code>? (" + why + ")");
+        if (/\bif\s*\([^=!<>]*[^=!<>]=[^=][^)]*\)/.test(line)) bugs.push("Line " + (i + 1) + ": inside an <code>if</code>, one <code>=</code> <em>changes</em> a value. To compare, use <code>===</code>.");
+        if (/^\s*getElementById\(/.test(line)) bugs.push("Line " + (i + 1) + ": put <code>document.</code> in front of <code>getElementById</code>.");
+      });
+      const script = (code.match(/<script>([\s\S]*?)<\/script>/i) || [null, code])[1];
+      const count = function (ch) { return script.split(ch).length - 1; };
+      for (const [open, close, name] of [["(", ")", "round brackets ( )"], ["{", "}", "curly brackets { }"], ["[", "]", "square brackets [ ]"]]) {
+        const d = count(open) - count(close);
+        if (d > 0) bugs.push("The " + name + " don't match: " + d + " more opening than closing. Something isn't closed.");
+        if (d < 0) bugs.push("The " + name + " don't match: " + -d + " more closing than opening. One might be a leftover.");
+      }
+      if ((code.match(/<script/gi) || []).length > (code.match(/<\/script>/gi) || []).length) bugs.push("A <code>&lt;script&gt;</code> is never closed: add <code>&lt;/script&gt;</code>.");
+      const ids = {};
+      (code.match(/id="([^"]+)"/g) || []).forEach(function (m) { ids[m] = (ids[m] || 0) + 1; });
+      for (const m in ids) if (ids[m] > 1) bugs.push("Two things have the same " + m.replace(/"/g, "") + ". Each id should be used once, or the code finds only the first.");
+      const used = (script.match(/getElementById\("([^"]+)"\)/g) || []).map(function (m) { return m.slice(16, -2); });
+      for (const id of new Set(used)) if (!new RegExp('id="' + id.replace(/[^\w-]/g, "") + '"').test(code)) bugs.push("The code looks for <code>" + id + "</code>, but nothing on the page has <code>id=\"" + id + "\"</code>.");
+      return bugs;
+    }
+    el("bugBtn").addEventListener("click", function () {
+      const bugs = findBugs(el("code").value), box = el("bugs");
+      box.innerHTML = bugs.length ? bugs.map(function (b) { return "<li>🐞 " + b.replace(/<(?!\/?(code|em)>)/g, "&lt;") + "</li>"; }).join("") : "<li>✅ No common mistakes found. If it still doesn't work, check the spelling of every name.</li>";
+      earn("bug");
+    });
+
+    function setTabs() {
+      el("showReady").classList.toggle("on", showing === "ready"); el("showReady").classList.toggle("ghost", showing !== "ready");
+      el("showMine").classList.toggle("on", showing === "mine"); el("showMine").classList.toggle("ghost", showing !== "mine");
+    }
+    el("showReady").addEventListener("click", function () { showing = "ready"; setTabs(); drawList(); });
+    el("showMine").addEventListener("click", function () { showing = "mine"; setTabs(); drawList(); });
+    el("find").addEventListener("input", drawList);
+
+    el("code").value = store.get("amCodeKitPage", "") || wholePage(SNIPPETS[0]);
+    drawBadges(); drawList(); drawExplain(); run();
+  </script>
+</body>
+</html>
