@@ -42,7 +42,7 @@ const APPS = [
   [28, "👾", "Pixel Art Studio", "✅ Now in Print Forge: 📷 Photo & makers → 👾 Or make pixel art", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
   [29, "🤖", "Robot Planner", "Pick parts, see the wires, put code steps in order, try it on screen and get real Arduino code", "code", "apps/robot-planner.html"],
   [30, "🧰", "App Maker for Kids", "Answer a few questions and it builds a real little app you can try, see the code for, and download", "code", "apps/app-maker.html"],
-  [31, "🏪", "Hero Market", "List your heroes for hire", "dt"],
+  [31, "🏪", "Hero Market", "✅ In Dragon Table: for-hire posters you share as links, and a board of heroes looking for work", "dt", "https://ford-5.github.io/dragon-table/market.html"],
   [32, "💰", "Gold Splitter", "✅ Now in Dragon Table: GM screen → 🏦 Party treasury → ⚖️ Share out the gold", "dt", "https://ford-5.github.io/dragon-table/dm.html"],
   [33, "🧹", "Chore Quest Party", "Chores earn gold that hires treats; everyone fills a party quest", "home", "apps/chore-quest.html"],
   [34, "💬", "Comic Maker", "A game night becomes a comic: scenes, heroes, monsters and speech bubbles", "creator", "apps/comic-maker.html"],
