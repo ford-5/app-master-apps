@@ -51,7 +51,7 @@ const APPS = [
   [37, "🎲", "Story Dice Studio", "Roll picture dice, tell a story with every picture, save the best ones", "creator", "apps/story-dice.html"],
   [38, "✅", "YouTube Upload Checklist", "Title, thumbnail, tags, and \"did you say subscribe?\"", "creator", "apps/upload-checklist.html"],
   [39, "🧩", "Map to Tiles", "✅ In Print Forge: 📷 Photo & makers → 🏰 Dungeon tiles → 🗺️ From my Dragon Table map", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
-  [40, "📦", "Game Night Print Kit", "Everything to print for one adventure", "pf"],
+  [40, "📦", "Game Night Print Kit", "✅ In Print Forge: 📚 Saved → 📦 Game night print kit", "pf", "https://ford-5.github.io/print-forge/?tab=saved"],
   [41, "🗃️", "Box & Insert Maker", "✅ In Print Forge: 📷 Photo & makers → 🗃️ Make a box with slots", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
   [42, "📺", "Table Screen", "✅ In Dragon Table: GM screen → 📺 Table Screen (big turn order for a TV)", "dt", "https://ford-5.github.io/dragon-table/table.html"],
   [43, "📜", "Prop Maker", "✅ Now in Dragon Table: wanted posters, treasure maps, letters and shop signs to print", "dt", "https://ford-5.github.io/dragon-table/props.html"],
