@@ -30,7 +30,7 @@ const APPS = [
   [16, "🏃", "Dungeon Dash", "Run through rooms, grab coins, dodge spikes and fireballs", "arcade", "apps/dungeon-dash.html"],
   [17, "🃏", "Monster Cards", "A card battle with fire, water and leaf monsters against the computer. Win to get new cards", "arcade", "apps/monster-cards.html"],
   [18, "🌉", "Riddle Bridge", "Answer the troll's riddles to cross", "arcade", "apps/riddle-bridge.html"],
-  [19, "🧗", "Tower Parkour 2", "Parkour with levels you design", "arcade"],
+  [19, "🧗", "Tower Parkour 2", "Climb towers with double jumps and wall jumps, then build your own and share them with a link", "arcade", "apps/tower-parkour-2.html"],
   [20, "🐲", "Pet Dragon", "Hatch an egg and raise your dragon over real days: feed, play, bathe, teach tricks, buy hats", "arcade", "apps/pet-dragon.html"],
   [21, "⏲️", "Homework Timer", "20 minutes of focus, then a 5-minute break", "home", "apps/homework-timer.html"],
   [22, "🐷", "Allowance Tracker", "Saved, spent, and saving for", "home", "apps/allowance-tracker.html"],

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tower Parkour 2</title>
+  <meta name="description" content="Climb towers with double jumps and wall jumps, then design your own levels with platforms, spikes, bounce pads and rising fog, and share them with a link.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .tp-wrap { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 820px) { .tp-wrap { grid-template-columns: 1fr; } }
+    #game { width: 100%; max-width: 420px; aspect-ratio: 600 / 720; display: block; border-radius: 14px; background: #a9e0ff; touch-action: none; box-shadow: var(--shadow); }
+    .hud { display: flex; justify-content: space-between; font-weight: 800; margin: 6px 2px; max-width: 420px; }
+    .touch { display: none; gap: 10px; margin-top: 8px; max-width: 420px; }
+    .touch button { flex: 1; height: 64px; font-size: 1.4rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .touch button.jump { flex: 1.6; }
+    @media (pointer: coarse) { .touch.on { display: flex; } }
+    .tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tiles button.on { box-shadow: 0 0 0 3px var(--gold); }
+    .level-list { display: grid; gap: 6px; }
+    .level-list div { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .level-list strong { flex: 1; min-width: 140px; }
+    .mode-tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .mode-tabs button.on { background: var(--gold); color: #1d1640; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>🧗 Tower Parkour 2</h1>
+    <p class="lead">Climb to the 🏁 flag! Run with ◀ ▶ (or A/D), jump with Space, W or ↑, and jump again in the air for a double jump. Push against a wall and jump to wall-jump. Then build your own towers in the ✏️ Level maker and send them to friends.</p>
+
+    <div class="mode-tabs">
+      <button class="btn on" id="tabPlay">🎮 Play</button>
+      <button class="btn" id="tabMake">✏️ Level maker</button>
+    </div>
+
+    <div class="tp-wrap">
+      <div>
+        <div class="hud"><span id="hudName">Pick a level</span><span id="hudInfo"></span></div>
+        <canvas id="game" width="600" height="720" aria-label="The game"></canvas>
+        <div class="touch on" id="touch">
+          <button data-key="left" aria-label="Run left">◀</button>
+          <button data-key="right" aria-label="Run right">▶</button>
+          <button data-key="jump" class="jump">⤴ Jump</button>
+        </div>
+        <p class="hint" id="note" role="status"></p>
+      </div>
+
+      <div>
+        <section class="card" id="playPanel">
+          <h2 style="margin-top: 0;">🏰 Towers</h2>
+          <div class="level-list" id="builtinList"></div>
+          <h2>⭐ My towers</h2>
+          <div class="level-list" id="myList"></div>
+        </section>
+
+        <section class="card hidden" id="makePanel">
+          <h2 style="margin-top: 0;">✏️ Level maker</h2>
+          <p class="hint">Pick a piece, then tap or drag on the tower. Scroll the tower with the slider (or your mouse wheel).</p>
+          <div class="tiles" id="tiles"></div>
+          <p><label class="hint">⬆ Look up / down ⬇ <input type="range" id="look" min="0" max="100" value="100" style="width: 100%;"></label></p>
+          <div class="mode-tabs">
+            <label class="hint">Name <input type="text" id="lvName" maxlength="30" placeholder="My tower"></label>
+            <label class="hint">Tall <select id="lvRows"><option value="20">20</option><option value="30" selected>30</option><option value="45">45</option><option value="60">60</option></select> rows</label>
+            <label class="check"><input type="checkbox" id="lvFog"> 🌫️ Rising fog</label>
+          </div>
+          <div class="mode-tabs">
+            <button class="btn" id="testBtn">▶ Test it</button>
+            <button class="btn ghost" id="saveBtn">💾 Save</button>
+            <button class="btn ghost" id="shareBtn">🔗 Share link</button>
+            <button class="btn ghost" id="newBtn">🆕 New tower</button>
+          </div>
+          <p class="hint">A tower needs a 🙂 start and a 🏁 flag. Beat your own tower once and it gets a ✅, so friends know it can be done.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>App Master Apps · your towers stay on this device unless you share a link</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const T = 40, COLS = 15, W = 600, H = 720;
+    const GRAVITY = 1800, JUMP = 720, RUN = 260;   // the same feel as the first Tower Parkour
+    const TILES = [
+      { ch: "=", label: "▬ Platform" }, { ch: "#", label: "🧱 Block" }, { ch: "~", label: "↔️ Moving" },
+      { ch: "%", label: "💥 Crumbly" }, { ch: "^", label: "🟣 Bouncy" }, { ch: "x", label: "🔺 Spikes" },
+      { ch: "o", label: "🪙 Coin" }, { ch: "C", label: "🚩 Checkpoint" }, { ch: "S", label: "🙂 Start" },
+      { ch: "G", label: "🏁 Flag" }, { ch: ".", label: "🧽 Eraser" }
+    ];
+    const OK_CHARS = "=#~%^xoCSG.";
+
+    // ---------- Ready-made towers (each row is 15 squares, the top row first) ----------
+    const BUILTIN = [
+      { id: "b1", name: "1. First steps", fog: false, rows: [
+        "...............", "......G........", ".....===.......", "...............", "...............",
+        "..........===..", "...............", "..........o....", "...===.........", "...............",
+        "...............", "........===....", "...............", "...............", ".===...o.......",
+        "...............", "...............", "......====.....", "...............", "...............",
+        "..........===..", "...............", ".S.............", "###############"] },
+      { id: "b2", name: "2. Bouncy castle", fog: false, rows: [
+        "...............", "...G...........", "..====.........", "...............", "...............",
+        "...............", "#.........o...#", "#........===..#", "#.............#", "#.............#",
+        "#..o..........#", "#.===.........#", "#.............#", "#.............#", "#......o......#",
+        "#.....^^^.....#", "#.............#", "#.............#", "#....xxxxx....#", "#.^^.#####.^^.#",
+        "#.............#", "#......S......#", "###############"] },
+      { id: "b3", name: "3. Crumble and slide", fog: false, rows: [
+        "...............", ".............G.", "...........====", "...............", "...............",
+        "......%%%......", "...............", "...............", "..~~~......o...", "...............",
+        "...............", "#.......%%%....", "#..............", "#..............", "#.o..........~~",
+        "#..............", "#..............", "#.....%%%......", "#..............", "#..............",
+        "#.........~~~..", "#..............", "#..............", "#....===.......", "#..............",
+        "#.S............", "#######xxxxxxxx"] },
+      { id: "b4", name: "4. Run from the fog!", fog: true, rows: [
+        "...............", ".......G.......", "......===......", "...............", "...............",
+        ".===.......===.", "...............", "...............", ".......^.......", "......xxx......",
+        "...............", "#.............#", "#..====....C..#", "#.........===.#", "#.............#",
+        "#.............#", "#....o..%%%...#", "#..===........#", "#.............#", "#.............#",
+        "#.......~~~...#", "#.............#", "#..o..........#", "#.===.........#", "#.............#",
+        "#.........====#", "#.............#", "#.............#", "#....===......#", "#.............#",
+        "#.S...........#", "###############"] }
+    ];
+
+    // ---------- Saving (localStorage "amParkour2") ----------
+    function cleanLevel(l) {
+      if (!l || !Array.isArray(l.rows) || l.rows.length < 10 || l.rows.length > 60) return null;
+      const rows = l.rows.map(function (r) { return Array.from(String(r)).map(function (c) { return OK_CHARS.includes(c) ? c : "."; }).join("").slice(0, COLS).padEnd(COLS, "."); });
+      return { id: String(l.id || "m" + Date.now()).slice(0, 30), name: String(l.name || "My tower").slice(0, 30), fog: Boolean(l.fog), rows: rows };
+    }
+    function loadSave() {
+      try { const s = JSON.parse(localStorage.getItem("amParkour2") || "null"); if (s && Array.isArray(s.levels)) return { levels: s.levels.map(cleanLevel).filter(Boolean), best: s.best || {}, beaten: s.beaten || {} }; } catch (e) { /* new */ }
+      return { levels: [], best: {}, beaten: {} };
+    }
+    let save = loadSave();
+    function store() { try { localStorage.setItem("amParkour2", JSON.stringify(save)); return true; } catch (e) { return false; } }
+
+    // ---------- Turning a level into things to stand on ----------
+    function buildWorld(level) {
+      const rows = level.rows, world = { h: rows.length * T, plats: [], blocks: [], spikes: [], coins: [], checks: [], start: null, goal: null };
+      rows.forEach(function (row, r) {
+        let c = 0;
+        while (c < COLS) {
+          const ch = row[c];
+          if ("=~%^".includes(ch)) {
+            // squares of the same kind next to each other join into one platform
+            let end = c; while (end + 1 < COLS && row[end + 1] === ch) end++;
+            const kind = { "=": "solid", "~": "moving", "%": "crumble", "^": "bounce" }[ch];
+            world.plats.push({ x: c * T, baseX: c * T, y: r * T + T - 12, w: (end - c + 1) * T, kind: kind, phase: (r * 7 + c) % 6, broken: 0 });
+            c = end + 1; continue;
+          }
+          if (ch === "#") world.blocks.push({ x: c * T, y: r * T, w: T, h: T });
+          if (ch === "x") world.spikes.push({ x: c * T + 4, y: r * T + T - 16, w: T - 8, h: 16 });
+          if (ch === "o") world.coins.push({ x: c * T + T / 2, y: r * T + T / 2 });
+          if (ch === "C") world.checks.push({ x: c * T, y: r * T, on: false });
+          if (ch === "S") world.start = { x: c * T + T / 2 - 11, y: r * T + T - 44 };
+          if (ch === "G") world.goal = { x: c * T, y: r * T, w: T, h: T };
+          c++;
+        }
+      });
+      return world;
+    }
+
+    // ---------- Playing ----------
+    let mode = "play", run = null, editing = null, lastFrame = 0, leftover = 0;
+    const keys = { left: false, right: false };
+    function startRun(level, testing) {
+      const world = buildWorld(level);
+      if (!world.start || !world.goal) { say("A tower needs a 🙂 start and a 🏁 flag first!"); return false; }
+      run = { level: level, world: world, testing: Boolean(testing), time: 0, coins: 0, falls: 0, over: false, jumpAsked: 0,
+              respawn: { x: world.start.x, y: world.start.y }, camY: 0, fogY: world.h + 60 };
+      placePlayer();
+      run.camY = targetCam();
+      el("hudName").textContent = level.name;
+      say(testing ? "▶ Testing your tower. Reach the 🏁 flag!" : "Go! Reach the 🏁 flag.");
+      el("game").focus && el("game").focus();
+      return true;
+    }
+    function placePlayer() {
+      run.player = { x: run.respawn.x, y: run.respawn.y, w: 22, h: 44, vx: 0, vy: 0, ground: null, jumps: 2, wall: 0, coyote: 0, kick: 0, face: 1, flip: 0 };
+      run.fogY = Math.max(run.respawn.y + 44 + 360, run.fogY);
+      run.fogWait = 2;
+    }
+    function fall(why) {
+      run.falls++;
+      say(why + " Back to " + (run.respawn.x === run.world.start.x && run.respawn.y === run.world.start.y ? "the start" : "your 🚩 checkpoint") + ".");
+      run.fogY = run.world.h + 60;
+      for (const p of run.world.plats) p.broken = 0;
+      placePlayer();
+    }
+    function win() {
+      run.over = true;
+      const id = run.level.id, t = Math.round(run.time * 10) / 10;
+      let text = "🏁 You made it in " + t + " s with " + run.coins + " 🪙";
+      const best = save.best[id];
+      if (!best || t < best) { save.best[id] = t; text += " · ⭐ new best time!"; }
+      if (run.testing || save.levels.some(function (l) { return l.id === id; })) save.beaten[id] = true;
+      store(); say(text + "  Press ▶ to play again."); drawLists();
+    }
+    const overlaps = function (a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; };
+    function targetCam() { return Math.max(0, Math.min(run.world.h - H, run.player.y - H * 0.55)); }
+
+    function step(dt) {
+      const r = run, p = r.player, w = r.world;
+      if (r.over) return;
+      r.time += dt;
+      r.jumpAsked = Math.max(0, r.jumpAsked - dt);
+      p.coyote = Math.max(0, p.coyote - dt); p.kick = Math.max(0, p.kick - dt); p.flip = Math.max(0, p.flip - dt);
+      for (const plat of w.plats) {
+        if (plat.kind === "moving") {
+          const nx = Math.max(0, Math.min(W - plat.w, plat.baseX + Math.sin(r.time * 1.5 + plat.phase) * 50));
+          if (p.ground === plat) p.x += nx - plat.x;
+          plat.x = nx;
+        }
+        if (plat.broken > 0) { plat.broken += dt; if (plat.broken > 3) plat.broken = 0; }
+      }
+      const steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      if (steer) p.face = steer;
+      if (p.kick === 0) p.vx = steer * RUN;
+      if (r.jumpAsked > 0) {
+        if (p.ground || p.coyote > 0) { p.vy = -JUMP; p.jumps = 1; r.jumpAsked = 0; p.coyote = 0; }
+        else if (p.wall) { p.vy = -JUMP * 0.95; p.vx = -p.wall * RUN * 1.2; p.face = -p.wall; p.kick = 0.2; p.jumps = 1; r.jumpAsked = 0; }
+        else if (p.jumps > 0) { p.vy = -JUMP * 0.85; p.jumps = 0; p.flip = 0.4; r.jumpAsked = 0; }
+      }
+      p.vy = Math.min(900, p.vy + GRAVITY * dt);
+      if (p.wall && p.vy > 130) p.vy = 130;   // slide down walls slowly
+      // sideways: the tower's edges and blocks stop you (and let you wall-jump)
+      p.x += p.vx * dt; p.wall = 0;
+      if (p.x <= 0) { p.x = 0; if (keys.left) p.wall = -1; }
+      if (p.x >= W - p.w) { p.x = W - p.w; if (keys.right) p.wall = 1; }
+      for (const b of w.blocks) if (overlaps(p, b)) {
+        if (p.x + p.w / 2 < b.x + b.w / 2) { p.x = b.x - p.w; if (keys.right) p.wall = 1; } else { p.x = b.x + b.w; if (keys.left) p.wall = -1; }
+      }
+      // up and down: blocks stop you both ways, platforms only when you land from above
+      const oldFeet = p.y + p.h, wasGround = p.ground;
+      p.y += p.vy * dt; p.ground = null;
+      for (const b of w.blocks) if (overlaps(p, b)) {
+        if (p.vy >= 0 && oldFeet <= b.y + 0.5) { p.y = b.y - p.h; p.vy = 0; p.ground = b; p.jumps = 2; p.wall = 0; }
+        else if (p.vy < 0) { p.y = b.y + b.h; p.vy = 0; }
+      }
+      if (p.vy >= 0 && !p.ground) for (const plat of w.plats) {
+        if (plat.broken > 0.5) continue;
+        if (oldFeet <= plat.y + 0.01 && p.y + p.h >= plat.y && p.x + p.w > plat.x && p.x < plat.x + plat.w) {
+          p.y = plat.y - p.h;
+          if (plat.kind === "bounce") { p.vy = -JUMP * 1.35; p.jumps = 1; break; }
+          p.vy = 0; p.ground = plat; p.jumps = 2; p.wall = 0;
+          if (plat.kind === "crumble" && !plat.broken) plat.broken = 0.01;
+          break;
+        }
+      }
+      if (wasGround && !p.ground && p.vy >= 0) p.coyote = 0.1;
+      if (!p.ground && p.coyote === 0 && p.jumps === 2) p.jumps = 1;
+      w.coins = w.coins.filter(function (c) { const got = Math.abs(c.x - (p.x + p.w / 2)) < 26 && Math.abs(c.y - (p.y + p.h / 2)) < 32; if (got) r.coins++; return !got; });
+      for (const c of w.checks) if (!c.on && overlaps(p, { x: c.x + 8, y: c.y, w: T - 16, h: T })) {
+        w.checks.forEach(function (o) { o.on = false; }); c.on = true; r.respawn = { x: c.x + T / 2 - 11, y: c.y + T - 44 }; say("🚩 Checkpoint!");
+      }
+      const body = { x: p.x + 3, y: p.y + 4, w: p.w - 6, h: p.h - 4 };
+      if (w.spikes.some(function (s) { return overlaps(body, s); })) return fall("🔺 Ouch, spikes!");
+      if (p.y > w.h + 80) return fall("💨 You fell!");
+      if (overlaps(p, w.goal)) return win();
+      if (r.level.fog) {
+        if (r.fogWait > 0) r.fogWait -= dt; else r.fogY -= 34 * dt;
+        if (p.y + p.h > r.fogY) return fall("🌫️ The fog got you!");
+      }
+      r.camY += (targetCam() - r.camY) * Math.min(1, dt * 6);
+    }
+
+    // ---------- Drawing ----------
+    const ctx = el("game").getContext("2d");
+    function rr(x, y, w, h, color, radius) { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, h, radius || 0); ctx.fill(); }
+    function drawSky(cam, worldH) {
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#7fc8ff"); g.addColorStop(1, "#d4f0ff");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // faint tower bricks that scroll with you
+      ctx.fillStyle = "rgba(255,255,255,0.25)";
+      for (let y = -((cam * 0.5) % 60) - 60; y < H; y += 30) for (let x = ((y / 30) % 2 ? 0 : -30); x < W; x += 60) ctx.fillRect(x + 2, y + 2, 56, 26);
+      void worldH;
+    }
+    function drawWorld(world, cam, edit) {
+      ctx.save(); ctx.translate(0, -cam);
+      for (const b of world.blocks) { rr(b.x, b.y, b.w, b.h, "#8a6b52"); ctx.fillStyle = "#6e5340"; ctx.fillRect(b.x, b.y + b.h / 2 - 1, b.w, 2); ctx.fillRect(b.x + b.w / 2 - 1, b.y, 2, b.h / 2); }
+      const color = { solid: "#c9925f", moving: "#4fb3d9", crumble: "#8d8f99", bounce: "#e86fb0" };
+      for (const p of world.plats) {
+        if (p.broken > 0.5) continue;
+        ctx.globalAlpha = p.broken > 0 ? 0.55 : 1;
+        rr(p.x + 1, p.y, p.w - 2, 12, color[p.kind], 6);
+        if (p.kind === "crumble") { ctx.strokeStyle = "#555"; ctx.beginPath(); for (let x = p.x + 12; x < p.x + p.w; x += 22) { ctx.moveTo(x, p.y); ctx.lineTo(x + 5, p.y + 12); } ctx.stroke(); }
+        if (p.kind === "moving") { ctx.fillStyle = "#fff"; ctx.font = "10px sans-serif"; ctx.textAlign = "center"; ctx.fillText("◀ ▶", p.x + p.w / 2, p.y + 10); }
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = "#e2483d";
+      for (const s of world.spikes) { ctx.beginPath(); for (let k = 0; k < 3; k++) { const x = s.x + k * s.w / 3; ctx.moveTo(x, s.y + s.h); ctx.lineTo(x + s.w / 6, s.y); ctx.lineTo(x + s.w / 3, s.y + s.h); } ctx.fill(); }
+      for (const c of world.coins) { ctx.fillStyle = "#ffc94d"; ctx.beginPath(); ctx.arc(c.x, c.y, 9, 0, 7); ctx.fill(); ctx.strokeStyle = "#c98a12"; ctx.lineWidth = 2; ctx.stroke(); }
+      ctx.font = "28px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      for (const c of world.checks) { ctx.globalAlpha = c.on ? 1 : 0.55; ctx.fillText("🚩", c.x + T / 2, c.y + T / 2); ctx.globalAlpha = 1; }
+      if (world.goal) ctx.fillText("🏁", world.goal.x + T / 2, world.goal.y + T / 2);
+      if (edit && world.start) ctx.fillText("🙂", world.start.x + 11, world.start.y + 22);
+      ctx.restore();
+    }
+    function drawPlayer(p, cam, time) {
+      const x = p.x + p.w / 2, feet = p.y + p.h - cam;
+      ctx.save(); ctx.translate(x, feet); ctx.scale(p.face, 1);
+      ctx.translate(0, -22); ctx.rotate(p.flip > 0 ? (0.4 - p.flip) / 0.4 * Math.PI * 2 : 0); ctx.translate(0, 22);
+      const swing = p.ground && p.vx ? Math.sin(time * 16) * 8 : 0, ink = "#20304a";
+      ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-3, -11); ctx.lineTo(-4 - swing, -2); ctx.moveTo(3, -11); ctx.lineTo(4 + swing, -2); ctx.stroke();
+      rr(-9.5, -28, 19, 20, ink, 7); rr(-7.5, -26, 15, 16, "#ff7a45", 5);
+      ctx.beginPath(); ctx.moveTo(3, -23); ctx.lineTo(10 + swing / 2, p.ground ? -14 : -32); ctx.stroke();
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(0, -36, 12, 0, 7); ctx.fill();
+      ctx.fillStyle = "#e0a878"; ctx.beginPath(); ctx.arc(0, -36, 10, 0, 7); ctx.fill();
+      ctx.fillStyle = "#4a2c1a"; ctx.beginPath(); ctx.arc(0, -37, 10.5, Math.PI * 0.95, Math.PI * 1.95); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(3, -34, 3, 0, 7); ctx.arc(8, -34, 2.6, 0, 7); ctx.fill();
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(3.5, -34, 1.5, 0, 7); ctx.arc(8.5, -34, 1.5, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    function drawPlay() {
+      const r = run;
+      drawSky(r.camY, r.world.h); drawWorld(r.world, r.camY, false); drawPlayer(r.player, r.camY, r.time);
+      if (r.level.fog) { const fy = r.fogY - r.camY; if (fy < H) { const g = ctx.createLinearGradient(0, fy - 40, 0, fy + 60); g.addColorStop(0, "rgba(200,190,230,0)"); g.addColorStop(1, "rgba(150,140,190,0.95)"); ctx.fillStyle = g; ctx.fillRect(0, fy - 40, W, H - fy + 40); } }
+      el("hudInfo").textContent = "⏱️ " + r.time.toFixed(1) + " s · 🪙 " + r.coins + (r.falls ? " · 💥 " + r.falls : "");
+    }
+
+    // ---------- The level maker ----------
+    function blankLevel(rows) {
+      const list = []; for (let i = 0; i < rows; i++) list.push(".".repeat(COLS));
+      list[rows - 1] = "#".repeat(COLS); list[rows - 2] = ".S" + ".".repeat(COLS - 2); list[1] = "......G........";
+      return { id: null, name: "", fog: false, rows: list };
+    }
+    editing = blankLevel(30);
+    let tile = "=", editCam = 0, painting = false;
+    function editMax() { return Math.max(0, editing.rows.length * T - H); }
+    function setEditCam(v) { editCam = Math.max(0, Math.min(editMax(), v)); el("look").value = String(editMax() ? Math.round(editCam / editMax() * 100) : 100); }
+    function drawEdit() {
+      drawSky(editCam, editing.rows.length * T); drawWorld(buildWorld(editing), editCam, true);
+      ctx.strokeStyle = "rgba(32,48,74,0.18)"; ctx.lineWidth = 1;
+      for (let c = 0; c <= COLS; c++) { ctx.beginPath(); ctx.moveTo(c * T, 0); ctx.lineTo(c * T, H); ctx.stroke(); }
+      for (let y = -(editCam % T); y < H; y += T) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      el("hudInfo").textContent = editing.rows.length + " rows" + (editing.fog ? " · 🌫️ fog" : "");
+    }
+    function paintAt(e) {
+      const box = el("game").getBoundingClientRect();
+      const x = (e.clientX - box.left) * W / box.width, y = (e.clientY - box.top) * H / box.height + editCam;
+      const c = Math.floor(x / T), r = Math.floor(y / T);
+      if (c < 0 || c >= COLS || r < 0 || r >= editing.rows.length) return;
+      if (tile === "S" || tile === "G") editing.rows = editing.rows.map(function (row) { return row.split(tile).join("."); });   // only one start and one flag
+      const row = editing.rows[r];
+      if (row[c] !== tile) { delete save.beaten[editing.id || "draft"]; store(); }   // changed: it must be beaten again
+      editing.rows[r] = row.slice(0, c) + tile + row.slice(c + 1);
+    }
+    el("game").addEventListener("pointerdown", function (e) { if (mode !== "make" || run) return; painting = true; el("game").setPointerCapture(e.pointerId); paintAt(e); });
+    el("game").addEventListener("pointermove", function (e) { if (painting) paintAt(e); });
+    el("game").addEventListener("pointerup", function () { painting = false; });
+    el("game").addEventListener("wheel", function (e) { if (mode !== "make" || run) return; e.preventDefault(); setEditCam(editCam + e.deltaY); }, { passive: false });
+    el("look").addEventListener("input", function () { setEditCam(Number(el("look").value) / 100 * editMax()); });
+    for (const t of TILES) {
+      const b = document.createElement("button"); b.className = "btn ghost small" + (t.ch === tile ? " on" : ""); b.textContent = t.label; b.dataset.ch = t.ch;
+      b.addEventListener("click", function () { tile = t.ch; document.querySelectorAll("#tiles button").forEach(function (x) { x.classList.toggle("on", x === b); }); });
+      el("tiles").append(b);
+    }
+    function showEditSettings() { el("lvName").value = editing.name; el("lvRows").value = String(editing.rows.length); el("lvFog").checked = editing.fog; setEditCam(editMax()); }
+    el("lvName").addEventListener("input", function () { editing.name = el("lvName").value; });
+    el("lvFog").addEventListener("change", function () { editing.fog = el("lvFog").checked; });
+    el("lvRows").addEventListener("change", function () {
+      const want = Number(el("lvRows").value), have = editing.rows.length;
+      // grow or shrink at the TOP, so the start at the bottom stays put
+      if (want > have) editing.rows = new Array(want - have).fill(".".repeat(COLS)).concat(editing.rows);
+      else editing.rows = editing.rows.slice(have - want);
+      setEditCam(editMax());
+    });
+    el("testBtn").addEventListener("click", function () {
+      if (run && run.testing) { run = null; say("✏️ Back to building."); return; }
+      const lvl = cleanLevel(Object.assign({}, editing, { id: editing.id || "draft", name: editing.name || "My tower" }));
+      if (startRun(lvl, true)) el("testBtn").textContent = "✏️ Back to building";
+    });
+    el("saveBtn").addEventListener("click", function () {
+      const lvl = cleanLevel(Object.assign({}, editing, { id: editing.id || "m" + Date.now(), name: editing.name.trim() || "My tower" }));
+      if (!lvl.rows.some(function (r) { return r.includes("S"); }) || !lvl.rows.some(function (r) { return r.includes("G"); })) { say("Put a 🙂 start and a 🏁 flag in your tower first."); return; }
+      if (save.beaten.draft && !editing.id) { save.beaten[lvl.id] = true; }
+      delete save.beaten.draft;
+      editing.id = lvl.id;
+      const i = save.levels.findIndex(function (l) { return l.id === lvl.id; });
+      if (i >= 0) save.levels[i] = lvl; else save.levels.push(lvl);
+      say(store() ? "💾 Saved \"" + lvl.name + "\". Find it in 🎮 Play → ⭐ My towers." : "⚠️ Couldn't save: storage is full.");
+      drawLists();
+    });
+    el("newBtn").addEventListener("click", function () { if (!confirm("Start a new tower? (Save this one first if you want to keep it.)")) return; editing = blankLevel(30); run = null; el("testBtn").textContent = "▶ Test it"; showEditSettings(); });
+
+    // ---------- Sharing: the whole tower fits in the link ----------
+    function encodeLevel(l) {
+      const bytes = new TextEncoder().encode(JSON.stringify({ n: l.name, f: l.fog ? 1 : 0, r: l.rows }));
+      let bin = ""; bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    function decodeLevel(text) {
+      try {
+        const bin = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+        const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, function (c) { return c.charCodeAt(0); })));
+        return cleanLevel({ id: "f" + Date.now(), name: data.n, fog: data.f, rows: data.r });
+      } catch (e) { return null; }
+    }
+    el("shareBtn").addEventListener("click", function () {
+      const lvl = cleanLevel(Object.assign({}, editing, { name: editing.name.trim() || "My tower" }));
+      const link = location.origin + location.pathname + "#tower=" + encodeLevel(lvl);
+      const done = function () { say("🔗 Link copied! Send it to a friend and they can play your tower."); };
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function () { prompt("Copy this link:", link); });
+      else prompt("Copy this link:", link);
+    });
+
+    // ---------- Lists ----------
+    function levelRow(l, mine) {
+      const row = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = (save.beaten[l.id] && mine ? "✅ " : "") + l.name + (l.fog ? " 🌫️" : "") + (save.best[l.id] ? " · ⭐ " + save.best[l.id] + " s" : "");
+      const play = document.createElement("button"); play.className = "btn small"; play.textContent = "▶ Play";
+      play.addEventListener("click", function () { setMode("play"); startRun(l, false); });
+      row.append(name, play);
+      if (mine) {
+        const edit = document.createElement("button"); edit.className = "btn ghost small"; edit.textContent = "✏️";
+        edit.setAttribute("aria-label", "Change " + l.name);
+        edit.addEventListener("click", function () { editing = JSON.parse(JSON.stringify(l)); run = null; setMode("make"); showEditSettings(); });
+        const del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "🗑️";
+        del.setAttribute("aria-label", "Delete " + l.name);
+        del.addEventListener("click", function () { if (!confirm("Delete \"" + l.name + "\"?")) return; save.levels = save.levels.filter(function (x) { return x.id !== l.id; }); store(); drawLists(); });
+        row.append(edit, del);
+      }
+      return row;
+    }
+    function drawLists() {
+      el("builtinList").textContent = ""; for (const l of BUILTIN) el("builtinList").append(levelRow(l, false));
+      el("myList").textContent = "";
+      if (!save.levels.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "None yet: build one in the ✏️ Level maker!"; el("myList").append(p); }
+      for (const l of save.levels) el("myList").append(levelRow(l, true));
+    }
+    function setMode(m) {
+      mode = m;
+      el("tabPlay").classList.toggle("on", m === "play"); el("tabMake").classList.toggle("on", m === "make");
+      el("playPanel").classList.toggle("hidden", m !== "play"); el("makePanel").classList.toggle("hidden", m !== "make");
+      if (m === "make") { run = null; el("testBtn").textContent = "▶ Test it"; el("hudName").textContent = "✏️ Building"; showEditSettings(); }
+      else if (!run) el("hudName").textContent = "Pick a level";
+    }
+    el("tabPlay").addEventListener("click", function () { setMode("play"); });
+    el("tabMake").addEventListener("click", function () { setMode("make"); });
+    function say(text) { el("note").textContent = text; }
+
+    // ---------- Keys and touch buttons ----------
+    const KEY_MAP = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "jump", KeyW: "jump", Space: "jump" };
+    function press(action) { if (!run) return; if (action === "jump") { if (run.over) return; run.jumpAsked = 0.12; } else keys[action] = true; }
+    addEventListener("keydown", function (e) { const a = KEY_MAP[e.code]; if (!run || !a || e.target.tagName === "INPUT") return; e.preventDefault(); if (!e.repeat) press(a); });
+    addEventListener("keyup", function (e) { const a = KEY_MAP[e.code]; if (a) keys[a] = false; });
+    addEventListener("blur", function () { keys.left = keys.right = false; });
+    for (const b of document.querySelectorAll("#touch button")) {
+      const a = b.dataset.key, release = function () { keys[a] = false; };
+      b.addEventListener("pointerdown", function (e) { e.preventDefault(); b.setPointerCapture(e.pointerId); press(a); });
+      b.addEventListener("pointerup", release); b.addEventListener("pointercancel", release);
+    }
+
+    // ---------- The loop: physics in small fixed steps, drawing once a frame ----------
+    const STEP = 1 / 120;
+    function frame(now) {
+      const dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
+      if (run) { leftover += dt; while (leftover >= STEP) { step(STEP); leftover -= STEP; } drawPlay(); }
+      else if (mode === "make") drawEdit();
+      else { drawSky(0, H); ctx.fillStyle = "#20304a"; ctx.font = "bold 34px sans-serif"; ctx.textAlign = "center"; ctx.fillText("🧗 Pick a tower ▶", W / 2, H / 2); }
+      requestAnimationFrame(frame);
+    }
+
+    // a friend's tower from a link
+    const shared = location.hash.startsWith("#tower=") ? decodeLevel(location.hash.slice(7)) : null;
+    drawLists();
+    if (shared) {
+      editing = shared; editing.id = null;
+      say("🎁 A friend sent you \"" + shared.name + "\"! It's loaded in the ✏️ Level maker: press ▶ Test it to play, or 💾 Save to keep it.");
+      setMode("make");
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
