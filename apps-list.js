@@ -38,7 +38,7 @@ const APPS = [
   [24, "🎂", "Birthday Reminder", "Never forget a birthday (with gift ideas)", "home", "apps/birthday-reminder.html"],
   [25, "🐶", "Pet Care Chart", "Feeding, walks and vet visits", "home", "apps/pet-care.html"],
   [26, "🧱", "Block Builder", "✅ Now in Print Forge: 📷 Photo & makers → 🧱 Or build with blocks", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
-  [27, "📄", "Paper Craft Maker", "Fold-and-glue paper models", "pf"],
+  [27, "📄", "Paper Craft Maker", "✅ Now in Print Forge: 📷 Photo & makers → 📄 Or make a paper model", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
   [28, "👾", "Pixel Art Studio", "✅ Now in Print Forge: 📷 Photo & makers → 👾 Or make pixel art", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
   [29, "🤖", "Robot Planner", "Pick parts, see the wires, put code steps in order, try it on screen and get real Arduino code", "code", "apps/robot-planner.html"],
   [30, "🧰", "App Maker for Kids", "Answer a few questions and it builds a real little app you can try, see the code for, and download", "code", "apps/app-maker.html"],
