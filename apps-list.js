@@ -58,5 +58,6 @@ const APPS = [
   [44, "🏅", "Medal Forge", "✅ Now in Print Forge: 📷 Photo & makers → 🏅 Or make a medal", "pf", "https://ford-5.github.io/print-forge/?tab=photo"],
   [45, "🔊", "Sound Board", "✅ Now in Dragon Table: GM screen → 🔊 Sound board", "dt", "https://ford-5.github.io/dragon-table/dm.html"],
   [46, "🖌️", "Mini Painter", "✅ Now in Print Forge: under the 3D model → 🖌️ Paint it: tap a part", "pf", "https://ford-5.github.io/print-forge/"],
-  [47, "🧑‍💻", "Code Kit", "Ready-made code to copy, explained, with a live preview and a bug detective", "code", "apps/code-kit.html"]
+  [47, "🧑‍💻", "Code Kit", "Ready-made code to copy, explained, with a live preview and a bug detective", "code", "apps/code-kit.html"],
+  [48, "💪", "Workout Planner", "Your age, your gear, your minutes: a full week of moves with a timer and smart tips", "home", "apps/workout-planner.html"]
 ];

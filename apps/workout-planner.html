@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workout Planner</title>
+  <meta name="description" content="Tell it your age, your equipment and your minutes, and get a full week of moves with a timer and smart tips.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    fieldset { border: 0; padding: 0; margin: 16px 0 0; min-width: 0; }
+    legend { font-weight: 800; padding: 0; margin-bottom: 6px; }
+    .pick { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pick label { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; cursor: pointer; background: var(--bg); }
+    .pick label:has(input:checked) { border-color: var(--purple); box-shadow: inset 0 0 0 1px var(--purple); font-weight: 700; }
+    .pick input { margin: 0; accent-color: var(--purple); }
+    .asks { display: flex; flex-wrap: wrap; gap: 14px; }
+    .asks label { display: grid; gap: 3px; font-weight: 800; }
+    .asks input, .asks select { width: 120px; }
+    .safety { border-left: 5px solid var(--gold); }
+    .safety ul { margin: 6px 0 0; padding-left: 20px; }
+    .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .week button { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; padding: 8px 2px; cursor: pointer; line-height: 1.25; }
+    .week button strong, .week button span { display: block; }
+    .week button span { font-size: 0.75rem; color: var(--soft); }
+    .week button[aria-pressed=true] { border-color: var(--purple); box-shadow: inset 0 0 0 2px var(--purple); }
+    .day { display: none; }
+    .day.on { display: block; }
+    .day h2 { margin: 0; }
+    .part { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 16px 0 4px; border-bottom: 2px solid var(--line); padding-bottom: 4px; }
+    .part h3 { margin: 0; flex: 1 1 140px; font-size: 1.05rem; }
+    .step { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+    .step button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; }
+    .step button:disabled { opacity: 0.35; cursor: default; }
+    .move { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .move > input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--teal); }
+    .move.done strong { text-decoration: line-through; opacity: 0.6; }
+    .move p { margin: 2px 0; }
+    .move .dose { font-weight: 700; color: var(--purple); font-size: 0.92rem; }
+    .move .row { margin-top: 6px; justify-content: space-between; flex-wrap: nowrap; }
+    .move select { flex: 1 1 110px; min-width: 0; max-width: 260px; padding: 6px 8px; font-size: 0.9rem; }
+    .tip { border-top: 1px solid var(--line); padding: 10px 0; }
+    .tip p { margin: 2px 0 6px; }
+    .timer { position: fixed; inset: 0; z-index: 10; background: var(--bg); overflow: auto; padding: 16px; text-align: center; display: grid; align-content: center; justify-items: center; gap: 8px; }
+    .timer .row { justify-content: center; }
+    .timer h2 { margin: 0; font-size: clamp(1.4rem, 6vw, 2.2rem); }
+    .timer p { margin: 0; max-width: 520px; }
+    .bar { width: min(420px, 90vw); height: 12px; border-radius: 9px; background: var(--line); overflow: hidden; }
+    .bar div { height: 100%; background: var(--purple); }
+    @media print {
+      :root { --bg: #fff; --card: #fff; --ink: #000; --soft: #333; --line: #bbb; --purple: #000; }
+      .day { display: block; }
+      .day.rest { padding: 8px 16px; }
+      .move { break-inside: avoid; padding: 5px 0; }
+      .move.done strong { text-decoration: none; opacity: 1; }
+      .part { break-after: avoid; margin-top: 8px; }
+      main { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>💪 Workout Planner</h1>
+    <p class="lead no-print">Answer a few questions and get a whole week, planned to the minute. Then change anything you like.</p>
+
+    <form class="card no-print" id="setup">
+      <div class="asks">
+        <label>Age <input id="age" type="number" min="6" max="100" inputmode="numeric" required></label>
+        <label>Days a week <select id="dayCount"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label>Minutes a day <input id="minutes" type="number" min="10" max="60" value="20" inputmode="numeric" required></label>
+      </div>
+      <fieldset><legend>Which days?</legend><div class="pick" id="days"></div></fieldset>
+      <fieldset><legend>What equipment do you have?</legend><div class="pick" id="gear"></div></fieldset>
+      <fieldset><legend>What do you want?</legend><div class="pick" id="goals"></div></fieldset>
+      <fieldset><legend>Anything to skip?</legend><div class="pick" id="skips"></div></fieldset>
+      <p id="setupNote" class="bad" role="alert"></p>
+      <button class="btn" id="makeBtn">✨ Make my week</button>
+    </form>
+
+    <div id="planView" class="hidden">
+      <section class="card safety"><strong id="safeTitle"></strong><ul id="safeList"></ul></section>
+      <div class="row no-print" style="margin: 12px 0;">
+        <button class="btn ghost small" id="changeBtn">✏️ Change my answers</button>
+        <button class="btn ghost small" id="mixBtn">🔀 Different moves</button>
+        <button class="btn ghost small" id="printBtn">🖨️ Print my week</button>
+        <button class="btn ghost small" id="clearBtn">🗑 Delete my plan</button>
+      </div>
+      <p id="summary"></p>
+      <div class="week no-print" id="week"></div>
+      <p id="planNote" class="hint no-print" role="status"></p>
+      <div id="dayList"></div>
+      <section class="card no-print">
+        <strong>💡 Smart tips</strong>
+        <p class="hint">These come from rules written into this app, not from AI. You decide.</p>
+        <div id="tips"></div>
+      </section>
+    </div>
+
+    <details class="card no-print">
+      <summary><strong>Where the age advice comes from</strong></summary>
+      <p class="hint">Activity goals: CDC pages for <a href="https://www.cdc.gov/physical-activity-basics/guidelines/children.html" target="_blank" rel="noopener">children and teens</a>, <a href="https://www.cdc.gov/physical-activity-basics/guidelines/adults.html" target="_blank" rel="noopener">adults</a> and <a href="https://www.cdc.gov/physical-activity-basics/guidelines/older-adults.html" target="_blank" rel="noopener">older adults</a>, and the <a href="https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-older-adults/" target="_blank" rel="noopener">NHS page for age 65 and over</a>. Children's strength training: <a href="https://www.nemours.org/kidshealth/parents/articles/strength-training.html" target="_blank" rel="noopener">Nemours KidsHealth</a>.</p>
+      <p class="hint">The exact ages for each move and the longest workout for each age are this app's own careful choices. This is general information, not medical advice, and no health expert has checked the app.</p>
+    </details>
+  </main>
+
+  <div id="timer" class="timer no-print hidden" role="dialog" aria-modal="true" aria-label="Workout timer">
+    <p id="tPart" class="hint"></p>
+    <h2 id="tName"></h2>
+    <p id="tHow"></p>
+    <div id="tTime" class="big-number" role="timer"></div>
+    <div class="bar"><div id="tBar"></div></div>
+    <p id="tNext" class="hint"></p>
+    <p id="tAdult" class="bad"></p>
+    <div class="row">
+      <button class="btn" id="tGo">▶ Start</button>
+      <button class="btn ghost" id="tBack">⏮ Back</button>
+      <button class="btn ghost" id="tSkip">⏭ Skip</button>
+      <button class="btn ghost" id="tClose">✕ Close</button>
+    </div>
+    <label class="hint"><input type="checkbox" id="tSound" checked> 🔔 Chime</label>
+    <p class="hint">Stop if anything hurts, or if you feel dizzy or unwell.</p>
+  </div>
+
+  <footer>App Master Apps · your plan is saved only in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const LONG_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const DAY_SETS = { 1: [2], 2: [1, 4], 3: [0, 2, 4], 4: [0, 1, 3, 5], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
+    const GEAR = { mat: "🧘 Mat", chair: "🪑 Sturdy chair", band: "➰ Stretchy band", weights: "🏋️ Small hand weights", medball: "🏐 Weighted ball", kettlebell: "🔔 Kettlebell",
+      rope: "🪢 Jump rope", ball: "⚽ Soft ball", step: "🪜 Low step", bar: "🤸 Pull-up bar", bike: "🚲 Bike", hoop: "⭕ Hula hoop" };
+    const GOALS = { strong: "💪 Get stronger", fast: "⚡ Get faster", bendy: "🤸 Get bendier", balance: "⚖️ Better balance", fun: "🎉 Just have fun" };
+    const SKIPS = { jump: "Jumping", run: "Running", floor: "Getting down on the floor", wrists: "Weight on my hands", knees: "Squats and lunges", overhead: "Arms over my head",
+      legs: "Leg strength", arms: "Arm and back strength", core: "Tummy strength" };
+    const GROUPS = { legs: "legs", push: "pushing", pull: "back and pulling", core: "tummy" };
+    const PARTS = { warm: "🔥 Warm-up", main: "⭐ Main part", cool: "🌙 Cool-down" };
+    const CATS = { strong: "Strength", fast: "Speed", bendy: "Stretchy", balance: "Balance", fun: "Fun", steady: "Keep moving", warm: "Warm-up", cool: "Cool-down" };
+    const THEMES = { strong: "💪 Strong day", fast: "⚡ Speed day", bendy: "🤸 Bendy day", balance: "⚖️ Balance day", fun: "🎉 Fun day", steady: "🚶 Keep-moving day" };
+
+    // What changes with age. cap = longest workout, strongCap = most strength minutes in a day, sets = most sets of one strength move.
+    // Every set lasts exactly one minute (work + rest), which is why the minutes always add up.
+    function band(age) {
+      if (age < 10) return { key: "kid", cap: 30, strongCap: 15, sets: 2, work: 30 };
+      if (age < 13) return { key: "tween", cap: 45, strongCap: 20, sets: 2, work: 30 };
+      if (age < 18) return { key: "teen", cap: 60, strongCap: 25, sets: 2, work: 40 };
+      if (age < 65) return { key: "adult", cap: 60, strongCap: 40, sets: 3, work: 40 };
+      return { key: "older", cap: 45, strongCap: 20, sets: 2, work: 30 };
+    }
+
+    // EVERY MOVE: id, emoji, name, category, strength group, youngest, oldest, equipment needed, what it involves (for "skip"), kind, how to do it
+    // kind: reps, sides (reps, half on each side), hold, carry, go (keep moving, then rest), flow (no rest needed)
+    const MOVES = [
+      // --- strength: legs
+      ["squat", "🪑", "Bodyweight squats", "strong", "legs", 6, 64, "", "knees", "reps", "Feet as wide as your shoulders. Sit back as if into a chair, chest up, then stand."],
+      ["lunge", "🦵", "Backward lunges", "strong", "legs", 10, 64, "", "knees", "sides", "Step one foot back, bend both knees a little, then step in again. Hold a wall if you wobble."],
+      ["bridge", "🌉", "Bridges", "strong", "legs", 6, 64, "", "floor", "reps", "Lie on your back, knees bent. Lift your hips, squeeze, and lower slowly."],
+      ["calf", "🩰", "Heel raises", "strong", "legs", 6, 100, "", "", "reps", "Hold a wall or counter. Rise onto your toes, pause, and lower slowly."],
+      ["sideleg", "🦩", "Standing side leg lifts", "strong", "legs", 6, 100, "", "", "sides", "Hold a wall or counter. Lift one leg out to the side without leaning, then lower it."],
+      ["backleg", "🐎", "Standing back leg lifts", "strong", "legs", 13, 100, "", "", "sides", "Hold a wall or counter. Move one straight leg back a little and squeeze. Stay tall."],
+      ["sitstand", "🪑", "Sit-to-stands", "strong", "legs", 6, 100, "chair", "knees", "reps", "Chair against a wall. Stand up, then sit down slowly. Use your hands if you need them."],
+      ["stepup", "🪜", "Step-ups", "strong", "legs", 8, 100, "step", "knees", "sides", "Next to a wall for support. Whole foot on the step, step up, then step down slowly."],
+      ["goblet", "🏆", "Squats holding a light weight", "strong", "legs", 10, 64, "weights", "knees", "reps", "Hug one light weight to your chest. Sit back, then stand up tall."],
+      ["ballsquat", "🏐", "Squats hugging the ball", "strong", "legs", 10, 64, "medball", "knees", "reps", "Hug a light ball to your chest. Sit back, then stand up tall."],
+      ["kbdead", "🔔", "Kettlebell pick-ups", "strong", "legs", 16, 64, "kettlebell", "knees", "reps", "Push your hips back, keep your back flat, stand up with the kettlebell, and lower it slowly."],
+      ["bandwalk", "🦀", "Band side steps", "strong", "legs", 10, 64, "band", "", "reps", "Band around your legs above the knees. Small steps to one side, then back."],
+      // --- strength: pushing
+      ["wallpush", "🧱", "Wall push-ups", "strong", "push", 6, 100, "", "wrists", "reps", "Hands on the wall, body straight. Bend your elbows, then push away."],
+      ["kneepush", "🐢", "Push-ups on your knees", "strong", "push", 6, 64, "", "floor wrists", "reps", "Knees down, straight line from head to knees. Go only as low as you can control."],
+      ["pushup", "💪", "Push-ups", "strong", "push", 10, 64, "", "floor wrists", "reps", "Body straight like a plank. Put your knees down whenever you need to."],
+      ["palms", "🙏", "Palm presses", "strong", "push", 6, 100, "", "", "hold", "Press your palms together in front of your chest. Keep breathing: never hold your breath."],
+      ["bandpress", "➰", "Band chest press", "strong", "push", 10, 100, "band", "", "reps", "Band around your back, one end in each hand. Push forward, then return slowly."],
+      ["press", "🏋️", "Light overhead press", "strong", "push", 10, 100, "weights", "overhead", "reps", "Light weights at your shoulders. Press up without leaning back, then lower slowly."],
+      ["floorpress", "🛏️", "Floor press", "strong", "push", 13, 64, "weights", "floor", "reps", "Lie on your back, knees bent. Push light weights up over your chest, then lower slowly."],
+      ["ballpush", "🏐", "Ball push-outs", "strong", "push", 10, 64, "medball", "", "reps", "Hold a light ball at your chest. Push it straight out, then pull it back in."],
+      // --- strength: back and pulling
+      ["squeeze", "🦋", "Shoulder blade squeezes", "strong", "pull", 6, 100, "", "", "reps", "Elbows bent by your sides. Squeeze your shoulder blades together, pause, and relax."],
+      ["wallangel", "👼", "Wall angels", "strong", "pull", 6, 100, "", "overhead", "reps", "Back against a wall. Slide your arms up and down like a snow angel."],
+      ["superman", "🦸", "Superhero lifts", "strong", "pull", 6, 64, "", "floor", "reps", "Lie on your tummy. Lift your arms and chest a little, pause, and lower. Look at the floor."],
+      ["bandrow", "🚣", "Band rows", "strong", "pull", 6, 100, "band", "", "reps", "Sit tall on a chair or the floor, band around your feet. Pull your elbows back, then return slowly."],
+      ["row", "🏋️", "Light weight rows", "strong", "pull", 10, 100, "weights", "", "sides", "One hand on a wall or table, back flat. Pull a light weight to your side, then lower it."],
+      ["curl", "💪", "Light arm curls", "strong", "pull", 10, 100, "weights", "", "reps", "Elbows by your sides. Curl light weights up and lower them slowly. No swinging."],
+      ["hang", "🐒", "Bar hangs", "strong", "pull", 10, 64, "bar", "overhead", "hold", "Check that the bar is firm. Hang with straight arms, then step down. Don't drop."],
+      ["pullup", "🤸", "Pull-ups with a foot helping", "strong", "pull", 13, 64, "bar", "overhead", "reps", "One foot on a sturdy box to help. Pull up smoothly and lower slowly."],
+      // --- strength: tummy
+      ["plank", "🪵", "Plank", "strong", "core", 6, 64, "", "floor", "hold", "Forearms and toes (or knees) down, body straight. Rest as soon as your back sags."],
+      ["deadbug", "🪲", "Dead bugs", "strong", "core", 6, 64, "", "floor", "sides", "On your back, arms and knees up. Lower the opposite arm and leg slowly, then switch."],
+      ["birddog", "🐕", "Bird dogs", "strong", "core", 6, 64, "", "floor wrists", "sides", "On hands and knees, reach out the opposite arm and leg. Pause, then switch."],
+      ["standcrunch", "🧍", "Standing knee-to-elbow", "strong", "core", 6, 100, "", "", "sides", "Stand tall. Bring one knee up toward the opposite elbow, slowly, then switch."],
+      ["brace", "🗿", "Statue hold", "strong", "core", 6, 100, "", "", "hold", "Stand tall and tighten your tummy as if someone might tickle it. Keep breathing."],
+      ["suitcase", "🧳", "Suitcase walk", "strong", "core", 10, 100, "weights", "", "carry", "Hold a light weight in one hand and walk slowly without leaning. Then switch hands."],
+      ["balltwist", "🏐", "Slow ball turns", "strong", "core", 10, 64, "medball", "", "sides", "Stand tall, hold a light ball at your tummy, and turn slowly from side to side."],
+      ["bandhold", "➰", "Band stay-still press", "strong", "core", 13, 100, "band", "", "sides", "Shut a band firmly in a closed door at chest height. Press it out and don't let it turn you."],
+      // --- speed
+      ["highknees", "🏃", "High knees", "fast", "", 6, 64, "", "run", "go", "Run on the spot with your knees up. Land softly."],
+      ["fastfeet", "👟", "Fast feet", "fast", "", 6, 64, "", "", "go", "Tiny quick steps on the spot, as if the floor is hot."],
+      ["punches", "🥊", "Air punches", "fast", "", 6, 100, "", "", "go", "Quick punches in front of you. Don't lock your elbows."],
+      ["skater", "⛸️", "Skater hops", "fast", "", 8, 59, "", "jump", "go", "Hop from side to side like a skater. Land softly with bent knees."],
+      ["starjump", "⭐", "Jumping jacks", "fast", "", 6, 59, "", "jump overhead", "go", "Jump your feet out and arms up, then back in. Land softly."],
+      ["shuttle", "🏁", "Back-and-forth runs", "fast", "", 6, 59, "", "run", "go", "In a clear space: run to a spot, touch the ground, and run back."],
+      ["climber", "⛰️", "Mountain climbers", "fast", "", 10, 59, "", "floor wrists", "go", "Hands under your shoulders. Bring one knee in at a time, quick but tidy."],
+      ["ropejump", "🪢", "Jump rope", "fast", "", 6, 59, "rope", "jump", "go", "Small, soft jumps. If you trip, just start again."],
+      ["quicktaps", "🦶", "Quick toe taps", "fast", "", 6, 100, "", "", "go", "Hold a wall if you need to. Tap your toes forward, one foot then the other, a little quicker than walking."],
+      ["armswing", "🌬️", "Quick arm swings", "fast", "", 6, 100, "", "", "go", "Stand tall and swing your bent arms as if you are walking fast."],
+      // --- stretchy
+      ["catcow", "🐈", "Cat and cow", "bendy", "", 6, 74, "", "floor wrists", "flow", "On hands and knees, slowly round your back, then let it dip."],
+      ["cobra", "🐍", "Baby cobra", "bendy", "", 6, 64, "", "floor wrists", "flow", "On your tummy, lift your chest a little with your hands. Keep it easy."],
+      ["butterfly", "🦋", "Butterfly", "bendy", "", 6, 64, "", "floor", "flow", "Sit with the soles of your feet together. Let your knees sink. No bouncing."],
+      ["downdog", "🐶", "Downward dog", "bendy", "", 6, 64, "", "floor wrists overhead", "flow", "Hands and feet down, hips high. Bend your knees as much as you like."],
+      ["sidebend", "🌙", "Side bends", "bendy", "", 6, 100, "", "", "flow", "Slide one hand down your leg, then the other. Slowly, without leaning forward."],
+      ["hipopen", "🚪", "Hip openers", "bendy", "", 6, 100, "", "", "flow", "Hold a wall. Lift one knee and move it out to the side like a gate. Switch halfway."],
+      ["reachback", "🧥", "Chest openers", "bendy", "", 6, 100, "", "", "flow", "Open your arms wide, breathe in, then give yourself a hug as you breathe out."],
+      ["anklecircles", "🌀", "Ankle circles", "bendy", "", 6, 100, "", "", "flow", "Hold a wall. Draw slow circles with one foot, then the other."],
+      ["bandstretch", "➰", "Band leg stretch", "bendy", "", 10, 64, "band", "floor", "flow", "On your back, band around one foot. Gently bring the leg up. Switch halfway."],
+      ["chairtwist", "🪑", "Seated turns", "bendy", "", 6, 100, "chair", "", "flow", "Sit tall. Turn slowly to one side, breathe, and turn to the other."],
+      // --- balance
+      ["oneleg", "🦩", "Stand on one leg", "balance", "", 6, 100, "", "", "flow", "Next to a wall or counter. Lift one foot a little. Switch halfway."],
+      ["heeltoe", "🎪", "Heel-to-toe walk", "balance", "", 6, 100, "", "", "flow", "Walk a straight line next to a wall, heel touching toe. Look ahead."],
+      ["tandem", "🗽", "One foot in front", "balance", "", 6, 100, "", "", "flow", "Next to a wall. Stand with one foot right in front of the other. Switch halfway."],
+      ["tree", "🌳", "Tree pose", "balance", "", 6, 100, "", "", "flow", "Next to a wall. Rest one foot on your other ankle and stand tall. Switch halfway."],
+      ["weightshift", "🚢", "Side-to-side sways", "balance", "", 6, 100, "", "", "flow", "Feet apart. Slowly move your weight onto one foot, then the other."],
+      ["clock", "🕐", "Clock taps", "balance", "", 6, 100, "", "", "flow", "Next to a wall. Stand on one leg and tap 12, 3 and 6 o'clock with the other foot. Switch halfway."],
+      ["balltoss", "⚽", "One-leg ball toss", "balance", "", 6, 64, "ball", "", "flow", "Stand on one leg and toss the ball gently from hand to hand. Switch halfway."],
+      // --- fun
+      ["dance", "💃", "Dance party", "fun", "", 6, 100, "", "", "flow", "Put on a song you love and move any way you like."],
+      ["animals", "🐻", "Animal walks", "fun", "", 6, 17, "", "floor wrists", "flow", "Bear, crab, frog, penguin: change animal every few seconds."],
+      ["freeze", "🧊", "Freeze dance", "fun", "", 6, 100, "", "", "flow", "Dance, then freeze like a statue when you say so. Change poses."],
+      ["shadow", "🥷", "Slow-motion ninja", "fun", "", 6, 100, "", "", "flow", "Punches, steps and turns in super slow motion. Make up your own routine."],
+      ["lava", "🌋", "The floor is lava", "fun", "", 6, 17, "", "jump", "flow", "Put down flat paper spots that don't slip. Step or hop between them. Stay off the furniture."],
+      ["catch", "⚽", "Wall catch", "fun", "", 6, 100, "ball", "", "flow", "Toss a soft ball at a wall and catch it. How many in a row?"],
+      ["dribble", "⚽", "Ball tricks", "fun", "", 6, 64, "ball", "", "flow", "Dribble, roll and tap the ball with your hands or feet in a clear space."],
+      ["hoop", "⭕", "Hula hoop", "fun", "", 6, 74, "hoop", "", "flow", "Spin it around your middle, or around your arm."],
+      ["ropetricks", "🪢", "Jump rope tricks", "fun", "", 6, 54, "rope", "jump", "flow", "Try side swings, slow jumps, or one foot at a time."],
+      // --- keep moving
+      ["march", "🚶", "Brisk walk or march", "steady", "", 6, 100, "", "", "flow", "Walk outside or march on the spot. You should be able to talk, but not sing."],
+      ["sidestep", "↔️", "Side steps with arms", "steady", "", 6, 100, "", "", "flow", "Step side to side and swing your arms. Find a beat."],
+      ["jog", "🏃", "Easy jog", "steady", "", 6, 64, "", "run", "flow", "Jog slowly in a safe space or on the spot. Walk whenever you like."],
+      ["cycle", "🚲", "Bike ride", "steady", "", 6, 100, "bike", "", "flow", "Easy pace. Outside: wear a helmet and ride somewhere safe."],
+      ["stepmarch", "🪜", "Step up and down", "steady", "", 13, 64, "step", "knees", "flow", "Gentle steps up and down next to a wall. Change your first foot often."],
+      // --- warm-up
+      ["w-march", "🚶", "March on the spot", "warm", "", 6, 100, "", "", "flow", "Start slow, then lift your knees a little higher."],
+      ["w-arms", "🌀", "Arm circles", "warm", "", 6, 100, "", "", "flow", "Small circles, then bigger. Change direction halfway."],
+      ["w-side", "↔️", "Side steps", "warm", "", 6, 100, "", "", "flow", "Step side to side and let your arms swing."],
+      ["w-hips", "⭕", "Hip circles", "warm", "", 6, 100, "", "", "flow", "Hands on hips. Slow circles, then the other way."],
+      ["w-shoulders", "🤷", "Shoulder rolls", "warm", "", 6, 100, "", "", "flow", "Roll backward, then forward."],
+      ["w-legs", "🦿", "Gentle leg swings", "warm", "", 6, 100, "", "", "flow", "Hold a wall. Small swings front and back. Switch halfway."],
+      ["w-twist", "🌪️", "Easy turns", "warm", "", 6, 100, "", "", "flow", "Stand tall and turn gently from side to side."],
+      ["w-jacks", "⭐", "Easy jumping jacks", "warm", "", 6, 54, "", "jump overhead", "flow", "Slow and soft. Step instead of jumping if you like."],
+      // --- cool-down
+      ["c-walk", "🚶", "Slow walk", "cool", "", 6, 100, "", "", "flow", "Walk slowly until your breathing calms down."],
+      ["c-calf", "🧱", "Calf stretch", "cool", "", 6, 100, "", "", "flow", "Hands on a wall, one foot back, heel down. Switch halfway."],
+      ["c-ham", "🦵", "Back-of-leg stretch", "cool", "", 6, 100, "", "", "flow", "Hold a wall. One heel forward, toes up, lean a little. Switch halfway."],
+      ["c-chest", "🧥", "Chest stretch", "cool", "", 6, 100, "", "", "flow", "Hands behind you, open your chest, and breathe slowly."],
+      ["c-shoulder", "🤗", "Shoulder stretch", "cool", "", 6, 100, "", "", "flow", "Bring one arm across your chest and hold it. Switch halfway."],
+      ["c-quad", "🦩", "Front-of-leg stretch", "cool", "", 6, 64, "", "", "flow", "Hold a wall and hold one foot behind you. Switch halfway."],
+      ["c-child", "🐚", "Child's pose", "cool", "", 6, 64, "", "floor", "flow", "Knees down, arms long, forehead resting. Breathe."],
+      ["c-breathe", "🌬️", "Slow breathing", "cool", "", 6, 100, "", "", "flow", "Breathe in through your nose, and out slowly through your mouth."]
+    ].map(function (m) {
+      return { id: m[0], icon: m[1], name: m[2], cat: m[3], group: m[4], from: m[5], to: m[6], gear: m[7], tags: m[8] ? m[8].split(" ") : [], kind: m[9], how: m[10] };
+    });
+    const BY_ID = {};
+    for (const m of MOVES) BY_ID[m.id] = m;
+
+    // ---------- which moves fit this person ----------
+    function allowed(m, c) {
+      if (c.age < m.from || c.age > m.to) return false;
+      if (m.gear && !c.gear.includes(m.gear)) return false;
+      if (m.tags.some(function (t) { return c.skips.includes(t); })) return false;
+      if (m.group === "legs" && c.skips.includes("legs")) return false;
+      if ((m.group === "push" || m.group === "pull") && c.skips.includes("arms")) return false;
+      if (m.group === "core" && c.skips.includes("core")) return false;
+      return true;
+    }
+    function maxMinutes(m, c) {
+      if (m.cat === "strong") return band(c.age).sets;
+      if (m.cat === "steady") return 20;
+      if (m.cat === "fun") return 6;
+      return m.cat === "fast" && c.age < 65 ? 3 : 2;
+    }
+
+    // ---------- making the plan ----------
+    // plan.days[0..6] is null (rest) or { theme, strong, warm: [{id, min}], main: [...], cool: [...] }
+    function minutesOf(list) { return list.reduce(function (s, x) { return s + x.min; }, 0); }
+    function dayMinutes(d) { return minutesOf(d.warm) + minutesOf(d.main) + minutesOf(d.cool); }
+    function strongMinutes(d) { return minutesOf(d.main.filter(function (x) { return BY_ID[x.id].cat === "strong"; })); }
+    function weekUse(plan) {   // how many minutes each move and each muscle group gets this week
+      const use = { moves: {}, days: {}, groups: { legs: 0, push: 0, pull: 0, core: 0 } };
+      for (const d of plan.days) if (d) for (const part of ["warm", "main", "cool"]) for (const x of d[part]) {
+        use.moves[x.id] = (use.moves[x.id] || 0) + x.min;
+        use.days[x.id] = (use.days[x.id] || 0) + 1;
+        if (BY_ID[x.id].group) use.groups[BY_ID[x.id].group] += x.min;
+      }
+      return use;
+    }
+    // A repeatable shuffle: the same seed always gives the same order
+    function shuffleScore(id, seed) { let h = seed * 7919 + 17; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 1000003; return h / 1000003; }
+
+    // The best move of one kind to add to a day: the least-worked muscles first, then what was used least, then your own equipment
+    function bestMove(plan, d, cat) {
+      const use = weekUse(plan);
+      const has = function (m) { return ["warm", "main", "cool"].some(function (p) { return d[p].some(function (x) { return x.id === m.id; }); }); };
+      const score = function (m) { return (m.group ? use.groups[m.group] * 10 : 0) + (use.days[m.id] || 0) * 3 - (m.gear ? 1.5 : 0) + shuffleScore(m.id, plan.seed); };
+      return MOVES.filter(function (m) { return m.cat === cat && allowed(m, plan.answers) && !has(m); }).sort(function (a, b) { return score(a) - score(b); })[0];
+    }
+    function fill(plan, d, part, cat, minutes, chunk) {
+      let left = minutes;
+      while (left > 0) {
+        const m = bestMove(plan, d, cat);
+        if (!m) break;
+        const min = Math.min(left, chunk, maxMinutes(m, plan.answers));
+        d[part].push({ id: m.id, min: min });
+        left -= min;
+      }
+      return left;   // minutes that did not fit
+    }
+    // Strength days are never next to each other (Sunday and Monday count as neighbors): muscles need a day off
+    function pickStrongDays(days, most) {
+      let best = [];
+      for (let bits = 1; bits < 128; bits++) {
+        const set = [0, 1, 2, 3, 4, 5, 6].filter(function (i) { return bits & (1 << i); });
+        if (set.length > most || set.length <= best.length) continue;
+        if (set.every(function (i) { return days.includes(i) && !set.includes((i + 1) % 7); })) best = set;
+      }
+      return best;
+    }
+    function splitMinutes(total) {
+      const warm = total < 15 ? 3 : Math.min(10, Math.max(5, Math.round(total * 0.2)));
+      const cool = Math.max(2, Math.min(8, Math.round(total * 0.15)));
+      return { warm: warm, cool: cool, main: total - warm - cool };
+    }
+    function makePlan(answers, seed) {
+      const plan = { answers: answers, seed: seed, changed: false, days: [null, null, null, null, null, null, null] };
+      const b = band(answers.age), wantsStrong = answers.goals.includes("strong");
+      const canStrong = MOVES.some(function (m) { return m.cat === "strong" && allowed(m, answers); });
+      const strongDays = canStrong ? pickStrongDays(answers.days, wantsStrong || answers.age < 18 ? 3 : 2) : [];
+      let themes = answers.goals.filter(function (g) { return g !== "strong"; });
+      if (!themes.length) themes = ["steady", "bendy"];
+      let turn = 0;
+      for (const i of answers.days) {
+        const split = splitMinutes(answers.minutes);
+        const strong = strongDays.includes(i);
+        const first = themes[turn % themes.length];
+        const second = themes.length > 1 ? themes[(turn + 1) % themes.length] : "steady";
+        turn++;
+        const d = { theme: strong ? "strong" : first, strong: strong, warm: [], main: [], cool: [] };
+        plan.days[i] = d;
+        fill(plan, d, "warm", "warm", split.warm, split.warm > 6 ? 2 : 1);
+        let left = split.main;
+        const add = function (cat, minutes) {
+          const want = Math.min(left, minutes);
+          left -= want - fill(plan, d, "main", cat, want, cat === "steady" ? 10 : cat === "fun" ? 4 : 2);
+        };
+        if (answers.age >= 65 || answers.goals.includes("balance") && first !== "balance") add("balance", 2);   // a little balance every time
+        if (strong) add("strong", Math.min(b.strongCap, Math.round(split.main * (wantsStrong ? 0.7 : 0.5))));
+        add(first, strong ? left : Math.ceil(left * 0.6));
+        add(second, left);
+        add("steady", left);
+        for (const cat of ["fun", "bendy", "balance"]) add(cat, left);
+        if (left > 0) addLeftover(d, left);
+        fill(plan, d, "cool", "cool", split.cool, split.cool > 5 ? 2 : 1);
+      }
+      return plan;
+    }
+    function addLeftover(d, minutes) {   // walking fits everyone, so it takes any minutes that are left
+      const walk = d.main.find(function (x) { return x.id === "march"; });
+      if (walk) walk.min += minutes; else d.main.push({ id: "march", min: minutes });
+    }
+
+    // ---------- changing the plan, one minute at a time ----------
+    function canGrow(x, d, c) {
+      const m = BY_ID[x.id];
+      if (m.cat === "strong" && strongMinutes(d) >= band(c.age).strongCap) return false;
+      return x.min < maxMinutes(m, c);
+    }
+    function growPart(plan, d, part, not) {
+      const x = d[part].filter(function (y) { return y.id !== not && canGrow(y, d, plan.answers); }).sort(function (a, b) { return a.min - b.min; })[0];
+      if (x) { x.min++; return true; }
+      for (const cat of part === "main" ? [d.theme === "strong" ? "steady" : d.theme, "steady", "fun", "bendy", "balance"] : [part]) {
+        const m = bestMove(plan, d, cat);
+        if (m) { d[part].push({ id: m.id, min: 1 }); return true; }
+      }
+      return false;
+    }
+    function shrinkPart(d, part, not) {
+      const others = d[part].filter(function (y) { return y.id !== not; });
+      const x = others.slice().sort(function (a, b) { return b.min - a.min; })[0];
+      if (!x) return false;
+      if (x.min > 1) { x.min--; return true; }
+      if (d[part].length < 2) return false;
+      d[part].splice(d[part].indexOf(others[others.length - 1]), 1);
+      return true;
+    }
+    const PART_LIMITS = { warm: [3, 10], main: [3, 60], cool: [2, 10] };
+    // Try a change on a copy. Only keep it if it worked and the minutes still add up.
+    function change(i, work, keepTotal) {
+      const copy = JSON.parse(JSON.stringify(plan)), d = copy.days[i], before = dayMinutes(d);
+      if (!work(copy, d)) return false;
+      const total = dayMinutes(d);
+      if (keepTotal ? total !== before : total < 10 || total > band(plan.answers.age).cap) return false;
+      for (const p in PART_LIMITS) { const n = minutesOf(d[p]); if (n < PART_LIMITS[p][0] || n > PART_LIMITS[p][1]) return false; }
+      copy.changed = true;
+      plan = copy; save(); draw();
+      return true;
+    }
+    function changeDay(i, by) { return change(i, function (p, d) { return by > 0 ? growPart(p, d, "main") : shrinkPart(d, "main"); }, false); }
+    function changePart(i, part, by) {   // warm-up and cool-down trade minutes with the main part
+      return change(i, function (p, d) { return by > 0 ? shrinkPart(d, "main") && growPart(p, d, part) : shrinkPart(d, part) && growPart(p, d, "main"); }, true);
+    }
+    function changeMove(i, part, id, by) {   // one move trades minutes with the others in its part
+      return change(i, function (p, d) {
+        const x = d[part].find(function (y) { return y.id === id; });
+        if (by > 0) { if (!shrinkPart(d, part, id) || !canGrow(x, d, p.answers)) return false; x.min++; return true; }
+        if (x.min < 2) return false;
+        x.min--;
+        return growPart(p, d, part, id);
+      }, true);
+    }
+    // Moves this one can be swapped for. Strength only shows on strong days, so muscles always get their day off.
+    function swapsFor(p, i, part, id) {
+      const d = p.days[i], x = d[part].find(function (y) { return y.id === id; }), old = BY_ID[id];
+      return MOVES.filter(function (m) {
+        if (!allowed(m, p.answers) || ["warm", "main", "cool"].some(function (q) { return d[q].some(function (y) { return y.id === m.id; }); })) return false;
+        if (part !== "main") return m.cat === part;
+        if (m.cat === "warm" || m.cat === "cool") return false;
+        if (m.cat === "strong" && old.cat !== "strong" && (!d.strong || strongMinutes(d) + Math.min(x.min, maxMinutes(m, p.answers)) > band(p.answers.age).strongCap)) return false;
+        return true;
+      });
+    }
+    function swapMove(i, part, id, newId) {
+      return change(i, function (p, d) {
+        const x = d[part].find(function (y) { return y.id === id; });
+        if (!x || !swapsFor(p, i, part, id).some(function (m) { return m.id === newId; })) return false;
+        const extra = Math.max(0, x.min - maxMinutes(BY_ID[newId], p.answers));
+        x.id = newId; x.min -= extra;
+        for (let n = 0; n < extra; n++) if (!growPart(p, d, part)) return false;   // the other moves take the minutes that don't fit
+        return true;
+      }, true);
+    }
+
+    // ---------- saving ----------
+    const KEY = "amWorkoutPlan";
+    let plan = null, ticks = {}, shownDay = 0;
+    function save() { try { localStorage.setItem(KEY, JSON.stringify({ plan: plan, ticks: ticks })); } catch (e) { el("planNote").textContent = "⚠️ This browser can't save, so your plan lasts only for this visit."; } }
+    function goodPlan(p) {   // saved data can be old or broken: check it before using it
+      const a = p && p.answers;
+      if (!a || !Number.isInteger(a.age) || a.age < 6 || a.age > 100 || !Array.isArray(p.days) || p.days.length !== 7 || !p.days.some(Boolean)) return false;
+      if (!["days", "gear", "goals", "skips"].every(function (k) { return Array.isArray(a[k]); })) return false;
+      return p.days.every(function (d) {
+        return d === null || THEMES[d.theme] && ["warm", "main", "cool"].every(function (q) {
+          return Array.isArray(d[q]) && d[q].length && d[q].every(function (x) { return x && BY_ID[x.id] && allowed(BY_ID[x.id], a) && Number.isInteger(x.min) && x.min > 0 && x.min <= 60; });
+        });
+      });
+    }
+    function load() {
+      try {
+        const v = JSON.parse(localStorage.getItem(KEY) || "null");
+        if (v && goodPlan(v.plan)) { plan = v.plan; ticks = v.ticks && typeof v.ticks === "object" ? v.ticks : {}; }
+      } catch (e) { /* start fresh */ }
+    }
+    function todayIndex() { return (new Date().getDay() + 6) % 7; }
+    function weekKey() { const d = new Date(); d.setDate(d.getDate() - todayIndex()); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }   // ticks start fresh every Monday
+    function ticked(i) { const w = ticks[weekKey()]; return w && Array.isArray(w[i]) ? w[i] : []; }
+    function setTick(i, id, on) {
+      const key = weekKey();
+      if (!ticks[key]) ticks = { [key]: {} };   // only this week is kept
+      const list = ticked(i).filter(function (x) { return x !== id; });
+      if (on) list.push(id);
+      ticks[key][i] = list;
+      save();
+    }
+    function allMoves(d) { return d.warm.concat(d.main, d.cool); }
+    function dayDone(i) { const t = ticked(i); return allMoves(plan.days[i]).every(function (x) { return t.includes(x.id); }); }
+
+    // ---------- showing the plan ----------
+    function make(tag, text, cls) { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
+    function dose(m, min) {
+      const work = band(plan.answers.age).work, sets = min + (min === 1 ? " set" : " sets"), rest = ", rest " + (60 - work) + " s";
+      if (m.kind === "reps") return sets + " of 8–12 slow reps (about " + work + " s)" + rest;
+      if (m.kind === "sides") return sets + " of 8–12 slow reps, half on each side (about " + work + " s)" + rest;
+      if (m.kind === "carry") return sets + ": walk for " + work + " s, switch hands halfway" + rest;
+      if (m.kind === "hold") return sets + ": hold up to " + work + " s" + rest;
+      if (m.kind === "go") return min + (min === 1 ? " round: " : " rounds: ") + work + " s moving" + rest;
+      return "keep going, no rest needed";
+    }
+    function stepper(label, minutes, onStep) {
+      const box = make("span", "", "step");
+      for (const by of [-1, 1]) {
+        const b = make("button", by < 0 ? "−" : "+");
+        b.type = "button";
+        b.setAttribute("aria-label", (by < 0 ? "One minute less: " : "One minute more: ") + label);
+        b.dataset.focus = label + by;
+        b.className = "no-print";
+        b.addEventListener("click", function () {
+          const ok = onStep(by);
+          el("planNote").textContent = ok ? "" : "That's as far as " + label.toLowerCase() + " can go for this day.";
+          if (ok) { const again = document.querySelector('.day.on [data-focus="' + CSS.escape(label + by) + '"]'); if (again) again.focus(); }
+        });
+        box.append(b);
+        if (by < 0) box.append(make("span", minutes + " min"));
+      }
+      return box;
+    }
+    function drawMove(i, part, x) {
+      const m = BY_ID[x.id], row = make("div", "", "move"), body = make("div");
+      const tick = document.createElement("input");
+      tick.type = "checkbox"; tick.checked = ticked(i).includes(x.id);
+      tick.setAttribute("aria-label", "Done: " + m.name);
+      row.classList.toggle("done", tick.checked);
+      tick.addEventListener("change", function () { setTick(i, x.id, tick.checked); row.classList.toggle("done", tick.checked); drawWeek(); drawTips(); });
+      body.append(make("strong", m.icon + " " + m.name), make("p", x.min + " min · " + dose(m, x.min), "dose"), make("p", m.how, "hint"));
+      const tools = make("div", "", "row no-print"), swap = document.createElement("select");
+      swap.setAttribute("aria-label", "Swap " + m.name);
+      swap.append(new Option("🔁 Swap for…", ""));
+      const options = swapsFor(plan, i, part, x.id);
+      const cats = [m.cat].concat(Object.keys(CATS).filter(function (c) { return c !== m.cat; }));
+      for (const cat of cats) {
+        const list = options.filter(function (o) { return o.cat === cat; });
+        if (!list.length) continue;
+        const g = document.createElement("optgroup"); g.label = CATS[cat];
+        for (const o of list) g.append(new Option(o.icon + " " + o.name + (o.group ? " (" + GROUPS[o.group] + ")" : ""), o.id));
+        swap.append(g);
+      }
+      swap.addEventListener("change", function () {
+        const to = BY_ID[swap.value];
+        el("planNote").textContent = to && swapMove(i, part, x.id, to.id) ? "Swapped in " + to.name + "." : "That swap doesn't fit in this day.";
+        swap.value = "";
+      });
+      tools.append(swap, stepper(m.name, x.min, function (by) { return changeMove(i, part, x.id, by); }));
+      body.append(tools);
+      row.append(tick, body);
+      return row;
+    }
+    function drawDay(i) {
+      const d = plan.days[i], box = make("section", "", "card day" + (i === shownDay ? " on" : "") + (d ? "" : " rest"));
+      if (!d) {
+        box.append(make("h2", LONG_DAYS[i] + ": 😴 Rest day"), make("p", "No workout. Your body gets stronger while it rests. Playing or an easy walk is fine."));
+        return box;
+      }
+      const head = make("div", "", "row");
+      head.style.justifyContent = "space-between";
+      head.append(make("h2", LONG_DAYS[i] + ": " + THEMES[d.theme]), stepper("The whole day", dayMinutes(d), function (by) { return changeDay(i, by); }));
+      box.append(head);
+      box.append(make("p", minutesOf(d.warm) + " warm-up + " + minutesOf(d.main) + " main + " + minutesOf(d.cool) + " cool-down = " + dayMinutes(d) + " minutes", "hint"));
+      const go = make("button", "▶ Start the timer", "btn no-print");
+      go.addEventListener("click", function () { openTimer(i); });
+      box.append(go);
+      for (const part in PARTS) {
+        const h = make("div", "", "part");
+        h.append(make("h3", PARTS[part]));
+        if (part === "main") h.append(make("span", minutesOf(d.main) + " min", "step"));
+        else h.append(stepper(PARTS[part].slice(3), minutesOf(d[part]), function (by) { return changePart(i, part, by); }));
+        box.append(h);
+        for (const x of d[part]) box.append(drawMove(i, part, x));
+      }
+      return box;
+    }
+    function drawWeek() {
+      el("week").textContent = "";
+      plan.days.forEach(function (d, i) {
+        const b = make("button");
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(i === shownDay));
+        b.setAttribute("aria-label", LONG_DAYS[i] + ", " + (d ? THEMES[d.theme].slice(3) + ", " + dayMinutes(d) + " minutes" + (dayDone(i) ? ", done" : "") : "rest day"));
+        b.append(make("strong", DAYS[i]), make("span", d ? (dayDone(i) ? "✅" : Array.from(THEMES[d.theme])[0]) + " " + dayMinutes(d) + "m" : "😴"));
+        b.addEventListener("click", function () { shownDay = i; el("planNote").textContent = ""; draw(); el("week").children[i].focus(); });
+        el("week").append(b);
+      });
+    }
+    function weekTotal() { return plan.days.reduce(function (s, d) { return s + (d ? dayMinutes(d) : 0); }, 0); }
+    function drawSafety() {
+      const key = band(plan.answers.age).key, lines = [];
+      if (key === "kid" || key === "tween") {
+        lines.push("Have a grown-up nearby every time, and ask them to check your form.");
+        lines.push(key === "kid" ? "Use your own body, not weights. Neat and slow beats fast and messy." : "Learn each move with no weight first. Then use only light weights. If you can't do 8 neat reps, it's too heavy.");
+        lines.push("Never test how much you can lift.");
+      } else if (key === "teen") {
+        lines.push("Ask a coach or another adult who knows the moves to check your form, and have someone nearby when you use weights or a bar.");
+        lines.push("Keep weights light. If you can't do 8 neat reps, it's too heavy. Don't test your heaviest lift.");
+      } else if (key === "older") {
+        lines.push("Start gently. It's fine to do half and build up over a few weeks.");
+        lines.push("Do balance moves next to a wall or counter you can hold. Wear shoes that don't slip.");
+        lines.push("Talk to a doctor first if you haven't exercised for a while, have fallen, or feel unsteady.");
+      } else {
+        lines.push("If you're new to this, start with fewer sets and build up slowly.");
+        lines.push("Use a weight you can lift neatly for 8–12 reps. If you can't reach 8, it's too heavy.");
+      }
+      lines.push("Stop if something hurts, or if you feel dizzy or unwell" + (plan.answers.age < 18 ? ", and tell a grown-up." : ". Get emergency help for chest pain, fainting or trouble breathing."));
+      lines.push("Ask a doctor first if you have a health problem or an injury" + (key === "adult" ? ", or if you're pregnant." : "."));
+      el("safeTitle").textContent = "🛟 Safety first (age " + plan.answers.age + ")";
+      el("safeList").replaceChildren(...lines.map(function (t) { return make("li", t); }));
+    }
+    function draw() {
+      const open = Boolean(plan);
+      el("setup").classList.toggle("hidden", open);
+      el("planView").classList.toggle("hidden", !open);
+      if (!open) return;
+      const count = plan.days.filter(Boolean).length;
+      el("summary").textContent = "Your week: " + count + (count === 1 ? " workout day, " : " workout days, ") + (7 - count) + (count === 6 ? " rest day, " : " rest days, ") + weekTotal() + " minutes in all.";
+      drawSafety(); drawWeek();
+      el("dayList").replaceChildren(...plan.days.map(function (d, i) { return drawDay(i); }));
+      drawTips();
+    }
+
+    // ---------- smart tips: plain "if this, then suggest that" rules ----------
+    function makeTips() {
+      const tips = [], a = plan.answers, use = weekUse(plan), total = weekTotal(), key = band(a.age).key;
+      const strongDays = plan.days.filter(function (d) { return d && strongMinutes(d) > 0; }).length;
+      const add = function (title, why, label, action) { tips.push({ title: title, why: why, label: label, action: action }); };
+
+      // 1. one muscle group gets much more than another: offer a swap that fixes it
+      const groups = Object.keys(GROUPS).filter(function (g) { return MOVES.some(function (m) { return m.group === g && allowed(m, a); }); });
+      if (groups.length > 1 && strongDays) {
+        groups.sort(function (x, y) { return use.groups[y] - use.groups[x]; });
+        const most = groups[0], least = groups[groups.length - 1];
+        if (use.groups[most] >= use.groups[least] + 3) {
+          let fix = null;
+          plan.days.forEach(function (d, i) {
+            if (!fix && d) for (const x of d.main) if (!fix && BY_ID[x.id].group === most) {
+              const to = swapsFor(plan, i, "main", x.id).find(function (m) { return m.group === least; });
+              if (to) fix = { i: i, from: x.id, to: to };
+            }
+          });
+          if (fix) add("Try " + fix.to.name + " on " + LONG_DAYS[fix.i] + " instead of " + BY_ID[fix.from].name + ".",
+            "Your week has " + use.groups[most] + " min for " + GROUPS[most] + " but only " + use.groups[least] + " min for " + GROUPS[least] + ". Working all your muscles keeps things even.",
+            "Swap it", function () { return swapMove(fix.i, "main", fix.from, fix.to.id); });
+        }
+      }
+      // 2. the same main move on three or more days
+      const often = MOVES.find(function (m) { return use.days[m.id] >= 3 && !["warm", "cool"].includes(m.cat); });
+      if (often) {
+        const i = plan.days.findIndex(function (d) { return d && d.main.some(function (x) { return x.id === often.id; }); });
+        const to = swapsFor(plan, i, "main", often.id).filter(function (m) { return m.cat === often.cat && m.group === often.group && !use.days[m.id]; })[0];
+        if (to) add("Try " + to.name + " on " + LONG_DAYS[i] + ".", "You have " + often.name + " on " + use.days[often.id] + " days, so a new move keeps it interesting.", "Swap it", function () { return swapMove(i, "main", often.id, to.id); });
+      }
+      // 3. how the week compares with the health advice for this age
+      if (a.age < 18) add("Keep playing outside this plan too.", "Health experts say ages 6 to 17 need 60 minutes of moving every day. Sports, tag, bike rides and PE all count.");
+      else if (total < 150) add("Add some brisk walking to your week.", "Adults are advised to get 150 minutes of moderate activity a week, such as brisk walking. This whole plan is " + total + " minutes. Some is always better than none.");
+      const goalDays = a.age < 18 ? 3 : 2;
+      if (groups.length && strongDays < goalDays) add("Try to get " + goalDays + " strength days.", "Your plan has " + strongDays + ". The advice for your age is at least " + goalDays + " a week. This app leaves a day between strength days, so spread your days out" + (a.age < 18 ? ", or count climbing and other muscle play." : "."));
+      // 4. the goals picked
+      if (a.goals.length === 1 && a.goals[0] === "strong") add("Tick “Get bendier” as well.", "You only picked getting stronger. Stretching helps you move easily through your strength moves.");
+      if (key === "older" && !a.goals.includes("balance")) add("Tick “Better balance” too.", "Balance practice is advised every week from age 65. I already put a little in each workout, and this adds more.");
+      if (a.goals.includes("fast") && key !== "older" && a.skips.includes("run") && a.skips.includes("jump")) add("Do your fast moves with quick arms and feet.", "You skipped running and jumping, so your speed moves use fast steps and punches.");
+      // 5. equipment
+      if (a.age < 10 && ["weights", "medball", "kettlebell", "bar"].some(function (g) { return a.gear.includes(g); })) add("Leave the weights and pull-up bar for later.", "You're " + a.age + ", so this plan uses your own body instead. Learning good form comes first.");
+      else if (a.age < 16 && a.gear.includes("kettlebell")) add("Leave the kettlebell for later.", "This app keeps kettlebell moves for age 16 and up.");
+      if (!a.gear.length) add("You don't need to buy anything.", a.age < 65 ? "Every move here works with just you, a wall and some floor. A mat makes floor moves more comfortable." : "Every move here works with a wall or counter to hold. A sturdy chair would add sit-to-stands, which practice getting up.");
+      // 6. how this week is going
+      const doneDays = plan.days.filter(function (d, i) { return d && dayDone(i); }).length;
+      if (doneDays && doneDays === plan.days.filter(Boolean).length) add("You finished the whole week! 🎉", "Every day is ticked off. If it felt easy, add a minute to one day. If it felt hard, keep it the same.");
+      return tips;
+    }
+    function drawTips() {
+      el("tips").replaceChildren(...makeTips().map(function (t) {
+        const box = make("div", "", "tip");
+        box.append(make("strong", t.title), make("p", "Why: " + t.why, "hint"));
+        if (t.action) {
+          const b = make("button", t.label, "btn small");
+          b.addEventListener("click", function () { el("planNote").textContent = t.action() ? "Done: " + t.title : "That swap doesn't fit any more."; });
+          box.append(b);
+        }
+        return box;
+      }));
+    }
+
+    // ---------- the timer ----------
+    let run = null;   // { day, steps, at, left, endsAt, tick }
+    function timerSteps(d) {
+      const steps = [], work = band(plan.answers.age).work;
+      for (const part in PARTS) for (const x of d[part]) {
+        const m = BY_ID[x.id];
+        if (m.kind === "flow") steps.push({ part: part, m: m, sec: x.min * 60, last: true });
+        else for (let s = 1; s <= x.min; s++) {
+          steps.push({ part: part, m: m, sec: work, set: s, of: x.min });
+          steps.push({ part: part, m: m, sec: 60 - work, rest: true, last: s === x.min });
+        }
+      }
+      return steps;
+    }
+    let audio = null, awake = null;
+    function chime(notes) {
+      if (!el("tSound").checked) return;
+      try {
+        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+        audio.resume();
+        notes.forEach(function (f, i) {
+          const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.18;
+          o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+          o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.6);
+        });
+      } catch (e) { /* no sound on this device */ }
+    }
+    function keepAwake(on) {   // ask the phone not to turn its screen off
+      if (!on) { if (awake) awake.release().catch(function () {}); awake = null; return; }
+      if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { if (run && run.endsAt) awake = w; else w.release(); }).catch(function () { /* fine without it */ });
+    }
+    function openTimer(i) {
+      const steps = timerSteps(plan.days[i]);
+      run = { day: i, steps: steps, at: 0, left: steps[0].sec * 1000, endsAt: 0, tick: 0 };
+      el("tAdult").textContent = plan.answers.age < 13 ? "Is a grown-up nearby? Get one before you press Start." : "";
+      el("timer").classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+      drawTimer();
+      el("tGo").focus();
+    }
+    function drawTimer() {
+      const s = run.steps[run.at];
+      const clock = function (sec) { return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); };
+      for (const id of ["tBack", "tSkip"]) el(id).disabled = !s;
+      if (!s) {
+        el("tPart").textContent = LONG_DAYS[run.day]; el("tName").textContent = "🎉 Workout finished!"; el("tHow").textContent = "Great job. Have some water.";
+        el("tTime").textContent = "0:00"; el("tBar").style.width = "100%"; el("tNext").textContent = ""; el("tGo").classList.add("hidden");
+        return;
+      }
+      const ms = run.endsAt ? Math.max(0, run.endsAt - Date.now()) : run.left, next = run.steps[run.at + 1];
+      let after = ms / 1000;
+      for (const x of run.steps.slice(run.at + 1)) after += x.sec;
+      el("tGo").classList.remove("hidden");
+      el("tGo").textContent = run.endsAt ? "⏸ Pause" : "▶ Start";
+      el("tPart").textContent = PARTS[s.part] + (s.of ? " · set " + s.set + " of " + s.of : "");
+      el("tName").textContent = s.rest ? "😮‍💨 Rest" : s.m.icon + " " + s.m.name;
+      el("tHow").textContent = s.rest ? "Breathe and shake it out." : s.m.how;
+      el("tTime").textContent = clock(Math.ceil(ms / 1000));
+      el("tBar").style.width = 100 * (1 - ms / (s.sec * 1000)) + "%";
+      el("tNext").textContent = (next ? "Next: " + (next.rest ? "rest" : next.m.name) + " · " : "Last one! · ") + clock(Math.ceil(after)) + " left in all";
+    }
+    function goTo(at, startedAt) {
+      run.at = Math.max(0, at);
+      const s = run.steps[run.at];
+      run.left = s ? s.sec * 1000 : 0;
+      if (!s) { stopTimer(); chime([523, 659, 784, 1047]); draw(); }
+      else if (run.endsAt) run.endsAt = startedAt + run.left;
+    }
+    function timerTick() {
+      let moved = false;
+      while (run.endsAt && Date.now() >= run.endsAt) {   // a loop, so it catches up if the screen was asleep
+        const s = run.steps[run.at];
+        if (s.last) setTick(run.day, s.m.id, true);
+        goTo(run.at + 1, run.endsAt);
+        moved = true;
+      }
+      if (moved && run.endsAt) chime(run.steps[run.at].rest ? [523] : [784, 988]);
+      drawTimer();
+    }
+    function stopTimer() {
+      if (run.endsAt) run.left = Math.max(0, run.endsAt - Date.now());
+      run.endsAt = 0;
+      clearInterval(run.tick);
+      keepAwake(false);
+    }
+    function closeTimer() { stopTimer(); run = null; el("timer").classList.add("hidden"); document.body.style.overflow = ""; draw(); }
+    el("tGo").addEventListener("click", function () {
+      if (run.endsAt) stopTimer();
+      else { run.endsAt = Date.now() + run.left; el("tAdult").textContent = ""; run.tick = setInterval(timerTick, 200); keepAwake(true); chime([784]); }
+      drawTimer();
+    });
+    el("tSkip").addEventListener("click", function () { goTo(run.at + 1, Date.now()); drawTimer(); });   // skipped moves are not ticked off
+    el("tBack").addEventListener("click", function () { goTo(run.at - 1, Date.now()); drawTimer(); });
+    el("tClose").addEventListener("click", closeTimer);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && run) closeTimer(); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && run && run.endsAt) keepAwake(true); });
+
+    // ---------- the questions ----------
+    function drawChecks(id, choices) {
+      for (const key in choices) {
+        const label = make("label"), box = document.createElement("input");
+        box.type = "checkbox"; box.value = key;
+        label.append(box, choices[key]);
+        el(id).append(label);
+      }
+    }
+    function checked(id) { return Array.from(el(id).querySelectorAll("input:checked")).map(function (b) { return b.value; }); }
+    function check(id, values) { for (const b of el(id).querySelectorAll("input")) b.checked = values.map(String).includes(b.value); }
+    drawChecks("days", Object.assign({}, DAYS));
+    drawChecks("gear", Object.assign({ none: "🙌 None, just me" }, GEAR));
+    drawChecks("goals", GOALS);
+    drawChecks("skips", SKIPS);
+    check("days", DAY_SETS[3]); check("gear", ["none"]);
+
+    el("dayCount").addEventListener("change", function () { check("days", DAY_SETS[el("dayCount").value]); el("setupNote").textContent = ""; });
+    el("days").addEventListener("change", function (e) {
+      const n = checked("days").length;
+      el("setupNote").textContent = "";
+      if (n > 6) { e.target.checked = false; el("setupNote").textContent = "Keep at least one rest day: your body gets stronger while it rests."; }
+      else if (n) el("dayCount").value = n;
+    });
+    el("gear").addEventListener("change", function (e) {   // "none" and the real equipment can't both be ticked
+      if (e.target.value === "none" && e.target.checked) check("gear", ["none"]);
+      else check("gear", checked("gear").filter(function (g) { return g !== "none"; }));
+      if (!checked("gear").length) check("gear", ["none"]);
+    });
+    el("setup").noValidate = true;   // our own messages are friendlier than the browser's
+    el("setup").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const age = Number(el("age").value), minutes = Number(el("minutes").value), days = checked("days").map(Number);
+      const say = function (text, id) { el("setupNote").textContent = text; if (id) el(id).focus(); };
+      if (!Number.isInteger(age) || age < 1 || age > 100) return say("Type your age as a whole number, up to 100.", "age");
+      if (age < 6) return say("This planner starts at age 6. Little kids do best with lots of active play with a grown-up.", "age");
+      const cap = band(age).cap;
+      if (!Number.isInteger(minutes) || minutes < 10 || minutes > cap) return say("For age " + age + ", pick between 10 and " + cap + " minutes a day.", "minutes");
+      if (!days.length) return say("Tick at least one day.");
+      if (!checked("goals").length) return say("Tick at least one thing you want.");
+      if (plan && plan.changed && !confirm("Make a new week? Your swaps and minute changes will be replaced.")) return;
+      plan = makePlan({ age: age, minutes: minutes, days: days, gear: checked("gear").filter(function (g) { return g !== "none"; }), goals: checked("goals"), skips: checked("skips") }, Math.floor(Math.random() * 100000));
+      startPlan();
+    });
+    function startPlan() {
+      ticks = {};
+      shownDay = plan.days[todayIndex()] ? todayIndex() : plan.days.findIndex(Boolean);
+      el("setupNote").textContent = ""; el("planNote").textContent = "";
+      save(); draw(); window.scrollTo(0, 0);
+    }
+    el("changeBtn").addEventListener("click", function () {
+      const a = plan.answers;
+      el("age").value = a.age; el("minutes").value = a.minutes; el("dayCount").value = a.days.length;
+      check("days", a.days); check("gear", a.gear.length ? a.gear : ["none"]); check("goals", a.goals); check("skips", a.skips);
+      el("planView").classList.add("hidden"); el("setup").classList.remove("hidden");
+      window.scrollTo(0, 0);
+    });
+    el("mixBtn").addEventListener("click", function () {
+      if (plan.changed && !confirm("Pick different moves? Your swaps and minute changes will be replaced.")) return;
+      plan = makePlan(plan.answers, plan.seed + 1);
+      startPlan();
+      el("planNote").textContent = "Here's a different mix.";
+    });
+    el("printBtn").addEventListener("click", function () { window.print(); });
+    el("clearBtn").addEventListener("click", function () {
+      if (!confirm("Delete your plan from this device?")) return;
+      plan = null; ticks = {};
+      try { localStorage.removeItem(KEY); } catch (e) { /* nothing saved */ }
+      draw();
+    });
+
+    load();
+    if (plan) shownDay = plan.days[todayIndex()] ? todayIndex() : plan.days.findIndex(Boolean);
+    draw();
+  </script>
+</body>
+</html>
