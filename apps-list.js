@@ -59,5 +59,6 @@ const APPS = [
   [45, "🔊", "Sound Board", "✅ Now in Dragon Table: GM screen → 🔊 Sound board", "dt", "https://ford-5.github.io/dragon-table/dm.html"],
   [46, "🖌️", "Mini Painter", "✅ Now in Print Forge: under the 3D model → 🖌️ Paint it: tap a part", "pf", "https://ford-5.github.io/print-forge/"],
   [47, "🧑‍💻", "Code Kit", "Ready-made code to copy, explained, with a live preview and a bug detective", "code", "apps/code-kit.html"],
-  [48, "💪", "Workout Planner", "Your age, your gear, your minutes: a full week of moves with a timer and smart tips", "home", "apps/workout-planner.html"]
+  [48, "💪", "Workout Planner", "Your age, your gear, your minutes: a full week of moves with a timer and smart tips", "home", "apps/workout-planner.html"],
+  [49, "👑", "Sky Crowns", "Rule the floating isles: place crews, roll dice and beat 1 to 3 computer captains", "arcade", "apps/sky-crowns.html"]
 ];

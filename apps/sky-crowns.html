@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sky Crowns</title>
+  <meta name="description" content="A board game of floating islands: place your crews, roll dice, cross rope bridges and rule the sky against 1 to 3 computer captains.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .setup-grid label { display: grid; gap: 4px; font-weight: 700; }
+    .board { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(270px, 1fr); gap: 14px; align-items: start; }
+    .sky { background: linear-gradient(#5fa8e8, #a9d8f5 60%, #f7e3c4); border-radius: 22px; padding: 6px; box-shadow: var(--shadow); }
+    .sky svg { display: block; width: 100%; height: auto; }
+    .isle { cursor: pointer; outline: none; }
+    .isle .land { transition: opacity 0.2s; }
+    .isle .edge { stroke: #1d1640; stroke-width: 2.2; stroke-linecap: round; }
+    .isle .coast { stroke-width: 4.5; stroke-linecap: round; }
+    .badge-dot { fill: #1d1640; stroke: #fff; stroke-width: 1.5; }
+    .count { fill: #fff; font-weight: 900; font-size: 14px; text-anchor: middle; }
+    .face { font-size: 13px; text-anchor: middle; }
+    .isle-name { fill: #14102e; font-weight: 800; font-size: 6.6px; text-anchor: middle; paint-order: stroke; stroke: rgba(255,255,255,0.75); stroke-width: 2px; }
+    .isle.dim .land { opacity: 0.55; }
+    .isle.picked .edge { stroke: #fff; stroke-width: 4; }
+    .isle.target .edge { stroke: #ffe14d; stroke-width: 4; }
+    .badge-dot.target { stroke: #ffe14d; stroke-width: 4; }
+    .labels { pointer-events: none; }
+    .isle.news .edge { stroke: #fff; stroke-width: 3.5; }
+    .isle:focus-visible .edge { stroke: #fff; stroke-width: 4; }
+    .bridge { stroke: #7a4b22; stroke-width: 4; stroke-dasharray: 3 3; }
+    .side .card { margin-top: 0; }
+    .captain { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 10px; font-size: 0.92rem; }
+    .captain .flag { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+    .captain .nums { margin-left: auto; white-space: nowrap; color: var(--soft); font-size: 0.85rem; }
+    .captain.now { background: var(--bg); font-weight: 800; }
+    .captain.out { opacity: 0.45; text-decoration: line-through; }
+    .say { font-weight: 700; min-height: 3em; margin: 0 0 8px; }
+    .phase { font-size: 1.1rem; font-weight: 900; margin: 0 0 4px; }
+    .dice { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 700; margin: 8px 0; }
+    .dice .roll { font-size: 2rem; line-height: 1; letter-spacing: 3px; vertical-align: middle; }
+    .hand { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+    .sky-card { width: 40px; height: 52px; display: grid; place-items: center; font-size: 1.5rem; background: var(--bg); border: 2px solid var(--gold); border-radius: 8px; }
+    .log { margin: 0; padding-left: 18px; font-size: 0.88rem; color: var(--soft); max-height: 170px; overflow-y: auto; }
+    .regions { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.85rem; margin: 8px 4px 0; }
+    .regions .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; border: 1px solid #1d1640; }
+    input[type=range] { width: 100%; padding: 0; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    @media (max-width: 760px) {
+      .board { grid-template-columns: minmax(0, 1fr); }
+      .isle-name { display: none; }   /* too small to read on a phone: tap an isle to see its name */
+      main { padding: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .isle .land { transition: none; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>👑 Sky Crowns</h1>
+    <p class="lead">Lead your crews across the floating isles and rule the sky!</p>
+
+    <section class="card" id="setup">
+      <div id="continueBox" class="hidden" style="margin-bottom: 14px;">
+        <button class="btn gold" id="continueBtn">▶️ Continue my game</button>
+        <span class="hint" id="continueInfo"></span>
+      </div>
+      <h2 style="margin-top: 0;">New game</h2>
+      <div class="setup-grid">
+        <label>Computer captains
+          <select id="rivals"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
+        <label>How clever are they?
+          <select id="level"><option value="easy">😊 Easy</option><option value="hard">😈 Hard</option></select></label>
+        <label>How do you win?
+          <select id="goal"><option value="18">⏱️ Short: rule 18 isles</option><option value="24">👑 Long: rule all 24</option></select></label>
+      </div>
+      <button class="btn" id="startBtn">🎈 Start a new game</button>
+    </section>
+
+    <div id="game" class="hidden">
+      <div class="board">
+        <div>
+          <div class="sky"><svg id="map" role="group" aria-label="Map of the sky isles"></svg></div>
+          <div class="regions" id="regions"></div>
+        </div>
+        <div class="side">
+          <section class="card">
+            <p class="phase" id="phase"></p>
+            <p class="say" id="say" role="status"></p>
+            <div class="dice" id="dice"></div>
+            <div id="controls"></div>
+          </section>
+          <section class="card">
+            <div id="captains"></div>
+            <div id="cardsBox"></div>
+          </section>
+          <section class="card">
+            <div class="row">
+              <label class="hint">Computer speed <select id="speed"><option value="1400">🐢 Slow</option><option value="700" selected>🐇 Normal</option><option value="120">⚡ Fast</option></select></label>
+              <button class="btn ghost small" id="quitBtn">🔄 New game</button>
+            </div>
+            <h3 style="margin: 10px 0 4px;">📜 What happened</h3>
+            <ul class="log" id="log"></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="row"><h2 style="margin: 0;">📖 How to play</h2><button class="btn ghost small" id="readBtn">🔊 Read it to me</button></div>
+      <div id="howTo">
+        <p>Each isle has a captain, and the number shows how many crews are there. On your turn you do three things.</p>
+        <ol>
+          <li><strong>Place.</strong> You get new crews. Tap your isles to put them down. More isles means more crews, and ruling a whole colored region gives extra.</li>
+          <li><strong>Attack.</strong> Tap one of your isles with 2 or more crews, then a glowing isle next to it or across a bridge. You roll up to 3 dice and they roll up to 2. The highest dice fight each other, and a tie goes to the defender. Each lost fight costs one crew. Win the isle and your crews move in.</li>
+          <li><strong>Move.</strong> Once per turn, you can move crews between two of your isles that are joined by your own land.</li>
+        </ol>
+        <p>If you win an isle on your turn, you get one sky card. Trade in three the same, or three all different, for bonus crews. Every trade by anyone makes the next one bigger.</p>
+        <h3>Tips</h3>
+        <ul>
+          <li>Put most of your crews together. One big crew beats lots of tiny ones.</li>
+          <li>Try to rule a small area first, then guard its edges.</li>
+          <li>Look at the winning chance before you attack. Over 70 in 100 is a good bet.</li>
+          <li>Stop attacking before you run out of crews. The others get a turn too!</li>
+          <li>Win at least one isle every turn, so you always get a card.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>App Master Apps · your game stays on this device</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+
+    // =====================================================================
+    // 🗺️ THE MAP, drawn with letters. Each letter is one isle; a dot is open sky.
+    // Every letter becomes a hexagon. Isles whose hexagons touch are neighbors.
+    // =====================================================================
+    const MAP_ROWS = [
+      "AAABBB.FFFGGG",
+      "AAABBB..FFGGG",
+      "CCAABB.FFFHGG",
+      "CCCDDB..IIHHH",
+      "CCDDDE.IIIHHH",
+      ".CDDEE..IIJJH",
+      "..DEEE.JJJJJ.",
+      ".............",
+      "...KKKKLLL...",
+      "...MKKKLLL...",
+      "..MMMKNLLL...",
+      "..MMMNNNL....",
+      "...MMNNN.....",
+      ".............",
+      "OOOPPP.TTTUUU",
+      "OOOPPP..TTUUU",
+      "QQOOPR.TTTVUU",
+      "QQQRRR..WWVVV",
+      "QQSSRR.WWWVVV",
+      ".QSSSR..WXXXV",
+      "..SSSS.XXXXX."
+    ];
+    const NAMES = {
+      A: "Snowcap", B: "Icebell", C: "Penguin", D: "Fernfrost", E: "Mitten Bay",
+      F: "Cinder Hill", G: "Dragon Nest", H: "Hot Cocoa", I: "Lava Lane", J: "Ashwing",
+      K: "Mossy Gate", L: "Lantern Wood", M: "Toadstool", N: "Willow Well",
+      O: "Sandy Paw", P: "Sundial", Q: "Cactus", R: "Camel Rock", S: "Date Palm",
+      T: "Coral Gate", U: "Pearl Lagoon", V: "Seahorse", W: "Driftwood", X: "Whale Song"
+    };
+    const REGIONS = [
+      { name: "Frostfeather", isles: "ABCDE", bonus: 4, color: "#e9f7ff" },
+      { name: "Emberpeak", isles: "FGHIJ", bonus: 3, color: "#d8342b" },
+      { name: "Mossmoor", isles: "KLMN", bonus: 3, color: "#2f8f3f" },
+      { name: "Sunsand", isles: "OPQRS", bonus: 4, color: "#ffd23d" },
+      { name: "Coral Reach", isles: "TUVWX", bonus: 4, color: "#c65bd6" }
+    ];
+    const BRIDGES = ["BF", "EJ", "EK", "JL", "MP", "NT", "RW", "CO", "JU"];   // rope bridges over open sky
+    const ISLES = Object.keys(NAMES);
+    const regionOf = {};
+    for (const r of REGIONS) for (const id of r.isles) regionOf[id] = r;
+
+    const HEX = 14;   // size of one hexagon
+    const cellAt = function (row, col) { return (MAP_ROWS[row] || "")[col] || "."; };
+    const hexCenter = function (row, col) { return [HEX * Math.sqrt(3) * (col + 0.5 + (row % 2) / 2) + 4, HEX * (1.5 * row + 1) + 4]; };
+    // the six neighbors of a hexagon, in the same order as its six sides (odd rows are pushed half a step right)
+    function hexNeighbors(row, col) {
+      const s = row % 2;
+      return [[row, col + 1], [row + 1, col + s], [row + 1, col - 1 + s], [row, col - 1], [row - 1, col - 1 + s], [row - 1, col + s]];
+    }
+    const NEXT = {};     // NEXT.A = every isle you can reach from A
+    for (const id of ISLES) NEXT[id] = new Set();
+    MAP_ROWS.forEach(function (text, row) {
+      for (let col = 0; col < text.length; col++) {
+        if (text[col] === ".") continue;
+        for (const [r, c] of hexNeighbors(row, col)) { const other = cellAt(r, c); if (other !== "." && other !== text[col]) NEXT[text[col]].add(other); }
+      }
+    });
+    for (const [a, b] of BRIDGES) { NEXT[a].add(b); NEXT[b].add(a); }
+
+    // =====================================================================
+    // 🎲 THE RULES (nothing here touches the screen, so the computer can use it too)
+    // =====================================================================
+    const CAPTAINS = [
+      { name: "You", icon: "🦅", color: "#8f7bff" },
+      { name: "Captain Inkwell", icon: "🐙", color: "#ff8a3d" },
+      { name: "Duchess Russet", icon: "🦊", color: "#2bbfa4" },
+      { name: "Baron Bramble", icon: "🐻", color: "#ff7aa6" }
+    ];
+    const CARD_ICONS = ["🪶", "🔔", "🧭"];
+    const START_CREWS = { 2: 30, 3: 24, 4: 20 };
+    let state = null;
+
+    const rollDie = function () { return 1 + Math.floor(Math.random() * 6); };
+    const pickOne = function (list) { return list[Math.floor(Math.random() * list.length)]; };
+    function shuffle(list) { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }
+    const islesOf = function (p) { return ISLES.filter(function (id) { return state.owner[id] === p; }); };
+    const enemiesNextTo = function (id) { return [...NEXT[id]].filter(function (n) { return state.owner[n] !== state.owner[id]; }); };
+    const rulesRegion = function (p, region) { return [...region.isles].every(function (id) { return state.owner[id] === p; }); };
+    const nameOf = function (p) { return CAPTAINS[p].icon + " " + CAPTAINS[p].name; };
+    const isMe = function () { return state && state.phase !== "over" && state.turn === 0; };
+
+    function newCrewsFor(p) {
+      let crews = Math.max(3, Math.floor(islesOf(p).length / 3));
+      for (const r of REGIONS) if (rulesRegion(p, r)) crews += r.bonus;
+      return crews;
+    }
+    const tradeWorth = function () { return Math.min(17, 5 + 2 * state.trades); };
+    // three the same, or three all different: gives back their places in the hand, or null
+    function findSet(cards) {
+      const spots = [0, 1, 2].map(function (kind) { return cards.map(function (c, i) { return c === kind ? i : -1; }).filter(function (i) { return i >= 0; }); });
+      for (const s of spots) if (s.length >= 3) return s.slice(0, 3);
+      return spots.every(function (s) { return s.length; }) ? spots.map(function (s) { return s[0]; }) : null;
+    }
+    function note(text) { state.log.unshift(text); state.log.length = Math.min(state.log.length, 40); state.say = text; }
+
+    function makeGame(rivals, level, goal) {
+      const count = rivals + 1;
+      state = { version: 1, level: level, goal: goal, owner: {}, crews: {}, cards: [], turn: 0, round: 1, phase: "place", toPlace: 0,
+                trades: 0, won: 0, march: null, dice: null, news: [], log: [], say: "", winner: null };
+      for (let p = 0; p < count; p++) state.cards.push([]);
+      shuffle(ISLES.slice()).forEach(function (id, i) { state.owner[id] = i % count; state.crews[id] = 1; });
+      for (let p = 0; p < count; p++) {
+        const mine = islesOf(p);
+        // captains who go later start with a few more crews, because going first is an advantage
+        for (let left = START_CREWS[count] - mine.length + p * 3; left > 0; left--) state.crews[pickOne(mine)]++;
+      }
+      startTurn(0);
+    }
+    function startTurn(p) {
+      state.turn = p; state.phase = "place"; state.won = 0; state.march = null; state.dice = null;
+      state.toPlace = newCrewsFor(p);
+      note(p === 0 ? "Your turn! You get " + state.toPlace + " new crews." : nameOf(p) + " gets " + state.toPlace + " new crews.");
+    }
+    function tradeCards() {
+      const hand = state.cards[state.turn], set = findSet(hand);
+      if (!set || state.phase !== "place") return false;
+      const worth = tradeWorth();
+      state.cards[state.turn] = hand.filter(function (c, i) { return !set.includes(i); });
+      state.trades++; state.toPlace += worth;
+      note(nameOf(state.turn) + (state.turn === 0 ? " trade" : " trades") + " 3 cards for " + worth + " extra crews!");
+      return true;
+    }
+    function placeCrews(id, howMany) {
+      if (state.phase !== "place" || state.owner[id] !== state.turn) return;
+      const n = Math.min(howMany, state.toPlace);
+      state.crews[id] += n; state.toPlace -= n; state.news = [id];
+    }
+    const canAttack = function (from, to) { return state.phase === "attack" && !state.march && state.owner[from] === state.turn && state.owner[to] !== state.turn && NEXT[from].has(to) && state.crews[from] > 1; };
+
+    // one roll of the dice; when the last defender falls, the isle changes hands
+    function attackOnce(from, to) {
+      if (!canAttack(from, to)) return;
+      const high = function (a, b) { return b - a; };
+      const mine = Array.from({ length: Math.min(3, state.crews[from] - 1) }, rollDie).sort(high);
+      const theirs = Array.from({ length: Math.min(2, state.crews[to]) }, rollDie).sort(high);
+      let lostMine = 0, lostTheirs = 0;
+      for (let i = 0; i < Math.min(mine.length, theirs.length); i++) { if (mine[i] > theirs[i]) lostTheirs++; else lostMine++; }
+      state.crews[from] -= lostMine; state.crews[to] -= lostTheirs;
+      state.dice = { mine: mine, theirs: theirs, lostMine: lostMine, lostTheirs: lostTheirs };
+      state.news = [from, to];
+      if (state.crews[to] > 0) return;
+
+      const loser = state.owner[to];
+      state.owner[to] = state.turn; state.won++;
+      // the crews that rolled have to move in; the captain may send more
+      const least = Math.min(mine.length, state.crews[from] - 1);
+      state.crews[from] -= least; state.crews[to] = least;
+      state.march = { from: from, to: to };
+      note(nameOf(state.turn) + (state.turn === 0 ? " win " : " wins ") + NAMES[to] + (loser === 0 ? " from you!" : " from " + nameOf(loser) + "!"));
+      if (!islesOf(loser).length) {
+        state.cards[state.turn].push(...state.cards[loser]); state.cards[loser] = [];
+        note(loser === 0 ? "Your last isle is gone." : nameOf(loser) + " is out of the game!");
+      }
+      const alive = CAPTAINS.slice(0, state.cards.length).filter(function (c, p) { return islesOf(p).length; }).length;
+      if (islesOf(state.turn).length >= state.goal || alive === 1 || !islesOf(0).length) endGame();
+    }
+    function endGame() {
+      // if you are knocked out, the captain with the most isles wins
+      const counts = state.cards.map(function (c, p) { return islesOf(p).length; });
+      state.winner = counts.indexOf(Math.max(...counts));
+      state.phase = "over"; state.march = null;
+      note(state.winner === 0 ? "🏆 You rule the sky! What a captain!" : "👑 " + nameOf(state.winner) + " rules the sky this time. Try again!");
+    }
+    function marchMore(howMany) {
+      if (!state.march) return;
+      const n = Math.max(0, Math.min(howMany, state.crews[state.march.from] - 1));
+      state.crews[state.march.from] -= n; state.crews[state.march.to] += n; state.march = null;
+    }
+    // every isle you can walk to from here without leaving your own land
+    function joinedTo(id) {
+      const seen = new Set([id]), todo = [id];
+      while (todo.length) for (const n of NEXT[todo.pop()]) if (state.owner[n] === state.owner[id] && !seen.has(n)) { seen.add(n); todo.push(n); }
+      seen.delete(id);
+      return seen;
+    }
+    function moveCrews(from, to, howMany) {
+      if (state.phase !== "move" || state.owner[from] !== state.turn || !joinedTo(from).has(to)) return false;
+      const n = Math.min(howMany, state.crews[from] - 1);
+      if (n < 1) return false;
+      state.crews[from] -= n; state.crews[to] += n; state.news = [from, to];
+      note(nameOf(state.turn) + (state.turn === 0 ? " move " : " moves ") + n + (n === 1 ? " crew to " : " crews to ") + NAMES[to] + ".");
+      return true;
+    }
+    function endTurn() {
+      if (state.won) state.cards[state.turn].push(Math.floor(Math.random() * 3));
+      let next = state.turn;
+      do { next = (next + 1) % state.cards.length; if (next === 0) state.round++; } while (!islesOf(next).length);
+      startTurn(next);
+    }
+
+    // 📈 THE CHANCE TO WIN AN ISLE: worked out exactly, by trying every possible roll once
+    const ROLL_CHANCES = {};
+    function rollChances(a, d) {
+      const key = a + "-" + d;
+      if (ROLL_CHANCES[key]) return ROLL_CHANCES[key];
+      const tally = {}, total = Math.pow(6, a + d);   // tally[how many the attacker loses]
+      for (let n = 0; n < total; n++) {
+        const dice = []; for (let k = 0, x = n; k < a + d; k++) { dice.push(x % 6); x = Math.floor(x / 6); }
+        const mine = dice.slice(0, a).sort().reverse(), theirs = dice.slice(a).sort().reverse();
+        let lost = 0; for (let i = 0; i < Math.min(a, d); i++) if (mine[i] <= theirs[i]) lost++;
+        tally[lost] = (tally[lost] || 0) + 1 / total;
+      }
+      return (ROLL_CHANCES[key] = tally);
+    }
+    const winMemo = new Map();
+    function winChance(crews, defenders) {
+      if (defenders <= 0) return 1;
+      if (crews <= 1) return 0;
+      if (crews > 60 || defenders > 60) { const shrink = 60 / Math.max(crews, defenders); return winChance(Math.max(2, Math.round(crews * shrink)), Math.max(1, Math.round(defenders * shrink))); }
+      const key = crews * 100 + defenders;
+      if (winMemo.has(key)) return winMemo.get(key);
+      const a = Math.min(3, crews - 1), d = Math.min(2, defenders), fights = Math.min(a, d);
+      let chance = 0;
+      for (const [lost, p] of Object.entries(rollChances(a, d))) chance += p * winChance(crews - Number(lost), defenders - (fights - Number(lost)));
+      winMemo.set(key, chance);
+      return chance;
+    }
+
+    // =====================================================================
+    // 🤖 THE COMPUTER CAPTAINS. aiStep() does ONE thing each time it is called, and everything
+    // it needs is in "state". So a game saved in the middle of a computer's turn can carry on.
+    // =====================================================================
+    const frontier = function (p) { return islesOf(p).filter(function (id) { return enemiesNextTo(id).length; }); };
+    const danger = function (id) { return Math.max(0, ...enemiesNextTo(id).map(function (n) { return state.crews[n]; })); };
+
+    // 😈 how much a clever captain wants this isle
+    function wish(to, p) {
+      const region = regionOf[to], loser = state.owner[to];
+      const mine = [...region.isles].filter(function (id) { return state.owner[id] === p; }).length;
+      let points = 1 + 4 * mine / region.isles.length;
+      if (mine === region.isles.length - 1) points += 2 * region.bonus;      // finishes a region
+      if (rulesRegion(loser, region)) points += 1.5 * region.bonus;          // breaks someone else's region
+      if (islesOf(loser).length === 1) points += 4 + 2 * state.cards[loser].length;   // knocks them out and takes their cards
+      if (islesOf(p).length + 1 >= state.goal) points += 50;
+      if (islesOf(loser).length >= state.goal - 4) points += 4;              // stops someone who is nearly winning
+      return points;
+    }
+    function bestAttack(p, extra) {
+      let best = null;
+      for (const from of frontier(p)) for (const to of enemiesNextTo(from)) {
+        const crews = state.crews[from] + extra;
+        if (crews < 2) continue;
+        const chance = winChance(crews, state.crews[to]);
+        const score = chance * wish(to, p) - (1 - chance) * 3;
+        if (!best || score > best.score) best = { from: from, to: to, chance: chance, score: score };
+      }
+      return best;
+    }
+    function aiStep() {
+      const p = state.turn, hard = state.level === "hard";
+      if (state.phase === "place") {
+        if ((hard || state.cards[p].length >= 5) && tradeCards()) return;
+        if (state.toPlace > 0) {
+          if (!hard) { placeCrews(pickOne(frontier(p)), 3); return; }
+          // guard the weakest edge of a region we rule, then put everything else behind the best attack
+          const weak = frontier(p).filter(function (id) { return rulesRegion(p, regionOf[id]) && state.crews[id] < danger(id); })
+                                  .sort(function (a, b) { return (danger(b) - state.crews[b]) - (danger(a) - state.crews[a]); })[0];
+          if (weak && state.toPlace > 3 && !state.news.includes(weak)) { placeCrews(weak, Math.min(Math.ceil(state.toPlace / 3), danger(weak) - state.crews[weak])); return; }
+          placeCrews(bestAttack(p, state.toPlace).from, state.toPlace);
+          return;
+        }
+        state.phase = "attack"; return;
+      }
+      if (state.phase === "attack") {
+        let plan = null;
+        if (hard) {
+          plan = bestAttack(p, 0);
+          // the first win of a turn earns a card, so accept a slightly lower chance for it
+          if (plan && plan.chance < (state.won ? 0.68 : 0.55) && plan.score < 20) plan = null;
+          if (plan && plan.score <= 0) plan = null;
+        } else if (state.won < 2) {
+          const options = [];
+          for (const from of frontier(p)) for (const to of enemiesNextTo(from)) if (state.crews[from] >= state.crews[to] + 2) options.push({ from: from, to: to });
+          plan = options.length ? pickOne(options) : null;
+        }
+        if (!plan) { state.phase = "move"; return; }
+        do { attackOnce(plan.from, plan.to); }
+        while (canAttack(plan.from, plan.to) && winChance(state.crews[plan.from], state.crews[plan.to]) > 0.4);
+        if (state.march) {
+          const spare = state.crews[plan.from] - 1, stay = enemiesNextTo(plan.from).length > 0, go = enemiesNextTo(plan.to).length > 0;
+          let send = !stay ? spare : !go ? 0 : hard ? spare : Math.floor(spare / 2);
+          if (hard && stay && go && rulesRegion(p, regionOf[plan.from])) send = Math.floor(spare / 2);   // don't leave a region's door open
+          marchMore(send);
+        } else if (state.phase === "attack") note(nameOf(p) + " attacks " + NAMES[plan.to] + " and is pushed back.");
+        return;
+      }
+      if (state.phase === "move") {
+        // bring crews that are stuck in the middle to the isle in most danger
+        const inside = islesOf(p).filter(function (id) { return !enemiesNextTo(id).length && state.crews[id] > 1; }).sort(function (a, b) { return state.crews[b] - state.crews[a]; });
+        for (const from of hard ? inside : []) {
+          const to = [...joinedTo(from)].filter(function (id) { return enemiesNextTo(id).length; }).sort(function (a, b) { return (danger(b) - state.crews[b]) - (danger(a) - state.crews[a]); })[0];
+          if (to && moveCrews(from, to, 999)) break;
+        }
+        endTurn();
+      }
+    }
+
+    // =====================================================================
+    // 💾 SAVING: the whole game is one object, so we keep it as text in this browser
+    // =====================================================================
+    const SAVE_KEY = "amSkyCrowns";
+    function store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* full: the game still works */ } }
+    function loadSave() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+        const whole = function (n, low, high) { return Number.isInteger(n) && n >= low && n <= high; };
+        const ok = s && s.version === 1 && Array.isArray(s.cards) && whole(s.cards.length, 2, 4) && whole(s.turn, 0, s.cards.length - 1)
+          && ["place", "attack", "move"].includes(s.phase) && ["easy", "hard"].includes(s.level) && [18, 24].includes(s.goal)
+          && whole(s.toPlace, 0, 9999) && whole(s.trades, 0, 9999) && whole(s.won, 0, 24) && whole(s.round, 1, 99999)
+          && s.cards.every(function (hand) { return Array.isArray(hand) && hand.every(function (c) { return whole(c, 0, 2); }); })
+          && ISLES.every(function (id) { return whole(s.owner[id], 0, s.cards.length - 1) && whole(s.crews[id], 1, 99999); })
+          && Array.isArray(s.log) && Array.isArray(s.news)
+          && (s.march === null || (NAMES[s.march.from] && NAMES[s.march.to]));
+        return ok ? s : null;
+      } catch (e) { return null; }
+    }
+
+    // =====================================================================
+    // 🎨 DRAWING
+    // =====================================================================
+    const SVG = "http://www.w3.org/2000/svg";
+    function svgEl(tag, attrs, parent) { const e = document.createElementNS(SVG, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; }
+    const centers = {};    // where each isle's number goes
+    const isleEls = {};
+    function buildMap() {
+      const cols = MAP_ROWS[0].length;
+      el("map").setAttribute("viewBox", "0 0 " + Math.ceil(HEX * Math.sqrt(3) * (cols + 0.5) + 8) + " " + Math.ceil(HEX * (1.5 * MAP_ROWS.length + 0.5) + 14));
+      const cells = {};
+      MAP_ROWS.forEach(function (text, row) { [...text].forEach(function (id, col) { if (id !== ".") (cells[id] = cells[id] || []).push([row, col]); }); });
+      for (const id of ISLES) {
+        // the number sits on the hexagon closest to the middle of the isle
+        const pts = cells[id].map(function (c) { return hexCenter(c[0], c[1]); });
+        const mid = [0, 1].map(function (k) { return pts.reduce(function (sum, p) { return sum + p[k]; }, 0) / pts.length; });
+        centers[id] = pts.sort(function (a, b) { return Math.hypot(a[0] - mid[0], a[1] - mid[1]) - Math.hypot(b[0] - mid[0], b[1] - mid[1]); })[0];
+      }
+      // a bridge joins the two hexagons that are closest together, so it never crosses another isle
+      for (const [a, b] of BRIDGES) {
+        let best = null;
+        for (const p of cells[a]) for (const q of cells[b]) {
+          const [x1, y1] = hexCenter(p[0], p[1]), [x2, y2] = hexCenter(q[0], q[1]), far = Math.hypot(x2 - x1, y2 - y1);
+          if (!best || far < best.far) best = { far: far, x1: x1, y1: y1, x2: x2, y2: y2 };
+        }
+        svgEl("line", { class: "bridge", x1: best.x1, y1: best.y1, x2: best.x2, y2: best.y2 }, el("map"));
+      }
+      const labels = svgEl("g", { class: "labels" });   // goes on top of all the land, so nothing covers a number
+      for (const id of ISLES) {
+        const g = svgEl("g", { class: "isle", tabindex: "0", role: "button" }, el("map"));
+        const land = svgEl("g", { class: "land" }, g), coasts = svgEl("g", {}, g), edges = svgEl("g", {}, g);
+        for (const [row, col] of cells[id]) {
+          const [x, y] = hexCenter(row, col);
+          const corner = function (k) { const turn = Math.PI / 180 * (60 * k - 30); return [x + HEX * Math.cos(turn), y + HEX * Math.sin(turn)]; };
+          svgEl("polygon", { points: [0, 1, 2, 3, 4, 5].map(function (k) { return corner(k).map(function (n) { return n.toFixed(1); }).join(","); }).join(" ") }, land);
+          hexNeighbors(row, col).forEach(function ([r, c], side) {
+            const other = cellAt(r, c); if (other === id) return;
+            const [x1, y1] = corner(side), [x2, y2] = corner(side + 1);
+            if (other === ".") svgEl("line", { class: "coast", x1: x1, y1: y1, x2: x2, y2: y2, stroke: regionOf[id].color }, coasts);
+            svgEl("line", { class: "edge", x1: x1, y1: y1, x2: x2, y2: y2 }, edges);
+          });
+        }
+        const [x, y] = centers[id];
+        const label = svgEl("g", {}, labels);
+        const face = svgEl("text", { class: "face", x: x - 11, y: y + 5 }, label);
+        const dot = svgEl("circle", { class: "badge-dot", cx: x + 7, cy: y, r: 10.5 }, label);
+        const count = svgEl("text", { class: "count", x: x + 7, y: y + 5 }, label);
+        svgEl("text", { class: "isle-name", x: x, y: y + 20 }, label).textContent = NAMES[id];
+        g.addEventListener("click", function () { tapIsle(id); });
+        g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tapIsle(id); } });
+        isleEls[id] = { g: g, land: land, face: face, count: count, dot: dot };
+      }
+      el("map").append(labels);
+      for (const r of REGIONS) {
+        const s = document.createElement("span"), dot = document.createElement("span");
+        dot.className = "dot"; dot.style.background = r.color; s.append(dot, r.name + " +" + r.bonus); el("regions").append(s);
+      }
+    }
+
+    let picked = null, target = null;   // the isles you tapped
+    let placeSize = 1;
+    function targetsNow() {
+      if (!isMe() || !picked || state.march) return [];
+      if (state.phase === "attack") return state.crews[picked] > 1 ? enemiesNextTo(picked) : [];
+      if (state.phase === "move") return [...joinedTo(picked)];
+      return [];
+    }
+    function button(text, action, look, disabled) {
+      const b = document.createElement("button"); b.className = "btn " + (look || ""); b.textContent = text; b.disabled = !!disabled;
+      b.addEventListener("click", action); return b;
+    }
+    function rowOf(...things) { const d = document.createElement("div"); d.className = "row"; d.style.marginTop = "8px"; d.append(...things); return d; }
+    function para(text) { const p = document.createElement("p"); p.style.margin = "4px 0"; p.textContent = text; return p; }
+
+    function draw() {
+      const glow = targetsNow();
+      for (const id of ISLES) {
+        const e = isleEls[id], who = state.owner[id], cap = CAPTAINS[who];
+        e.land.setAttribute("fill", cap.color);
+        e.face.textContent = cap.icon;
+        e.count.textContent = state.crews[id];
+        e.count.style.fontSize = state.crews[id] > 99 ? "9px" : "";
+        e.g.classList.toggle("picked", id === picked || id === target);
+        e.g.classList.toggle("target", glow.includes(id) && id !== target);
+        e.dot.classList.toggle("target", glow.includes(id) && id !== target);
+        e.g.classList.toggle("news", !isMe() && state.news.includes(id));
+        e.g.classList.toggle("dim", glow.length > 0 && id !== picked && !glow.includes(id));
+        e.g.setAttribute("aria-label", NAMES[id] + ", " + regionOf[id].name + ", " + (who === 0 ? "yours" : cap.name) + ", " + state.crews[id] + (state.crews[id] === 1 ? " crew" : " crews") + (glow.includes(id) ? ", you can choose this" : ""));
+      }
+      el("say").textContent = state.say;
+      el("phase").textContent = state.phase === "over" ? "🏁 The end" : state.turn !== 0 ? "⏳ " + CAPTAINS[state.turn].name + " is playing…"
+        : state.phase === "place" ? "1️⃣ Place your crews" : state.phase === "attack" ? "2️⃣ Attack, if you want" : "3️⃣ Move once, if you want";
+      drawDice(); drawCaptains(); drawCards(); drawControls();
+      const items = state.log.map(function (t) { const li = document.createElement("li"); li.textContent = t; return li; });
+      el("log").replaceChildren(...items);
+    }
+    function drawDice() {
+      const box = el("dice"), d = state.dice; box.textContent = "";
+      if (!d) return;
+      const faces = function (list) { return list.map(function (n) { return String.fromCodePoint(0x267F + n); }).join(""); };   // ⚀ to ⚅
+      for (const [who, list, lost] of [["Attack", d.mine, d.lostMine], ["Defend", d.theirs, d.lostTheirs]]) {
+        const s = document.createElement("span"), r = document.createElement("span");
+        r.className = "roll"; r.textContent = faces(list); r.setAttribute("aria-label", list.join(", ")); r.setAttribute("role", "img");
+        s.append(who + " ", r, " −" + lost); box.append(s);
+      }
+    }
+    function drawCaptains() {
+      el("captains").replaceChildren(...state.cards.map(function (hand, p) {
+        const d = document.createElement("div"), flag = document.createElement("span"), nums = document.createElement("span"), mine = islesOf(p);
+        d.className = "captain" + (p === state.turn && state.phase !== "over" ? " now" : "") + (mine.length ? "" : " out");
+        flag.className = "flag"; flag.style.background = CAPTAINS[p].color; flag.textContent = CAPTAINS[p].icon;
+        nums.className = "nums";
+        nums.textContent = "🏝️ " + mine.length + " · ⛵ " + mine.reduce(function (sum, id) { return sum + state.crews[id]; }, 0) + " · 🎴 " + hand.length;
+        d.append(flag, CAPTAINS[p].name, nums);
+        return d;
+      }), Object.assign(document.createElement("p"), { className: "hint", textContent: "🏝️ isles · ⛵ crews · 🎴 cards · Round " + state.round + " · First to " + state.goal + " isles wins" }));
+    }
+    function drawCards() {
+      const box = el("cardsBox"); box.textContent = "";
+      if (!state.cards[0].length || state.phase === "over") return;
+      const hand = document.createElement("div"); hand.className = "hand"; hand.setAttribute("aria-label", "Your sky cards");
+      for (const c of state.cards[0]) { const s = document.createElement("span"); s.className = "sky-card"; s.textContent = CARD_ICONS[c]; hand.append(s); }
+      box.append(hand);
+      if (findSet(state.cards[0])) {
+        if (isMe() && state.phase === "place") box.append(button("🎴 Trade 3 cards for " + tradeWorth() + " crews", function () { tradeCards(); changed(); }, "gold small"));
+        else box.append(para("You can trade 3 cards at the start of your turn."));
+      }
+    }
+    function drawControls() {
+      const box = el("controls"); box.textContent = "";
+      if (state.phase === "over") { box.append(rowOf(button("🎈 Play again", backToSetup, "gold"))); return; }
+      if (!isMe()) return;
+
+      if (state.phase === "place") {
+        const mustTrade = state.cards[0].length >= 5;
+        box.append(para(mustTrade ? "You have 5 or more cards, so trade 3 of them first." : "⛵ " + state.toPlace + " left. Tap one of your isles (🦅)."));
+        if (mustTrade) return;
+        box.append(rowOf("Each tap places:", ...[1, 5, 9999].map(function (n) { return button(n === 9999 ? "All" : String(n), function () { placeSize = n; draw(); }, "small" + (placeSize === n ? "" : " ghost")); })));
+        return;
+      }
+      if (state.march) {
+        const spare = state.crews[state.march.from] - 1;
+        const slider = crewSlider(0, spare, spare, function (n) { return n + " more to " + NAMES[state.march.to] + ", " + (state.crews[state.march.from] - n) + " stay in " + NAMES[state.march.from]; });
+        box.append(slider.box, rowOf(button("⛵ Move in", function () { marchMore(slider.value()); picked = state.crews[target] > 1 && enemiesNextTo(target).length ? target : null; target = null; changed(); })));
+        return;
+      }
+      if (state.phase === "attack") {
+        if (picked && target) {
+          const from = picked, to = target;
+          box.append(para(NAMES[from] + " (" + state.crews[from] + ") ⚔️ " + NAMES[to] + " (" + state.crews[to] + ")"),
+                     para("Chance to win it: about " + Math.min(99, Math.max(1, Math.round(100 * winChance(state.crews[from], state.crews[to])))) + " in 100"));
+          box.append(rowOf(button("🎲 Roll once", function () { fight(false); }), button("⚔️ Keep rolling", function () { fight(true); }, "gold", state.crews[from] <= 3)));
+          box.append(Object.assign(para("Keep rolling stops when you win or have 3 crews left."), { className: "hint" }));
+        } else box.append(para(picked ? NAMES[picked] + ": now tap a glowing isle to attack." : "Tap one of your isles with 2 or more crews."));
+        box.append(rowOf(button("I'm done attacking ➡️", function () { state.phase = "move"; state.dice = null; picked = target = null; state.say = "Last step: move some crews, or end your turn."; changed(); }, "ghost small")));
+        return;
+      }
+      if (picked && target) {
+        const slider = crewSlider(1, state.crews[picked] - 1, state.crews[picked] - 1, function (n) { return "Move " + n + " from " + NAMES[picked] + " to " + NAMES[target]; });
+        box.append(slider.box, rowOf(button("⛵ Move and end turn", function () { moveCrews(picked, target, slider.value()); finishMyTurn(); })));
+      } else box.append(para(picked ? NAMES[picked] + ": tap a glowing isle to move there." : "Tap an isle with 2 or more crews."));
+      box.append(rowOf(button("End turn without moving ✅", finishMyTurn, "ghost small")));
+    }
+    function crewSlider(low, high, start, words) {
+      const box = document.createElement("div"), text = para(words(start)), input = document.createElement("input");
+      input.type = "range"; input.min = low; input.max = high; input.value = start; input.setAttribute("aria-label", "How many crews");
+      input.addEventListener("input", function () { text.textContent = words(Number(input.value)); });
+      box.append(text, input);
+      return { box: box, value: function () { return Number(input.value); } };
+    }
+
+    // =====================================================================
+    // 🖐️ YOUR TURN
+    // =====================================================================
+    function tapIsle(id) {
+      if (!isMe() || state.march) return;
+      const mine = state.owner[id] === 0;
+      if (state.phase === "place") {
+        if (!mine) state.say = NAMES[id] + " belongs to " + nameOf(state.owner[id]) + ". Tap one of yours (🦅).";
+        else if (state.cards[0].length < 5) {
+          placeCrews(id, placeSize);
+          state.say = NAMES[id] + " now has " + state.crews[id] + " crews.";
+          if (state.toPlace === 0) { state.phase = "attack"; state.say = "All placed! Now you can attack."; }
+        }
+      } else if (targetsNow().includes(id) && id !== picked) target = id;
+      else if (id === picked) picked = target = null;
+      else if (mine && state.crews[id] > 1 && (state.phase === "move" || enemiesNextTo(id).length)) { picked = id; target = null; }
+      else { state.say = !mine ? NAMES[id] + " belongs to " + nameOf(state.owner[id]) + ". Pick your own isle first." : state.crews[id] < 2 ? NAMES[id] + " has only 1 crew, and 1 must always stay home." : NAMES[id] + " has no enemies next to it."; }
+      changed();
+    }
+    function fight(keepGoing) {
+      do { attackOnce(picked, target); } while (keepGoing && canAttack(picked, target) && state.crews[picked] > 3);
+      if (state.phase !== "over" && !state.march) {
+        state.say = state.crews[picked] < 2 ? "Only 1 crew left there, so that attack is over." : NAMES[target] + " is still standing.";
+        if (state.crews[picked] < 2) picked = target = null;
+      } else if (state.march && state.crews[state.march.from] < 2) { marchMore(0); picked = target = null; }   // nobody left to send
+      changed();
+    }
+    function finishMyTurn() { picked = target = null; const got = state.won > 0; endTurn(); if (got) state.log.unshift("You got a sky card! 🎴"); changed(); }
+
+    // after every change: save, draw, and let the computer play if it's its turn
+    let aiTimer = 0;
+    function changed() {
+      if (state.phase === "over") { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* fine */ } picked = target = null; }
+      else store();
+      draw();
+      clearTimeout(aiTimer);
+      if (state.phase !== "over" && state.turn !== 0) aiTimer = setTimeout(function () { aiStep(); changed(); }, Number(el("speed").value));
+    }
+
+    // =====================================================================
+    // 🎬 STARTING, CONTINUING, READING ALOUD
+    // =====================================================================
+    function showGame() { picked = target = null; el("setup").classList.add("hidden"); el("game").classList.remove("hidden"); changed(); }
+    function backToSetup() {
+      clearTimeout(aiTimer);
+      el("game").classList.add("hidden"); el("setup").classList.remove("hidden");
+      const saved = loadSave();
+      el("continueBox").classList.toggle("hidden", !saved);
+      if (saved) el("continueInfo").textContent = "Round " + saved.round + ", you rule " + ISLES.filter(function (id) { return saved.owner[id] === 0; }).length + " isles.";
+    }
+    el("startBtn").addEventListener("click", function () {
+      if (loadSave() && !confirm("Start a new game? Your saved game will be gone.")) return;
+      makeGame(Number(el("rivals").value), el("level").value, Number(el("goal").value)); showGame();
+    });
+    el("continueBtn").addEventListener("click", function () { const saved = loadSave(); if (saved) { state = saved; showGame(); } });
+    el("quitBtn").addEventListener("click", backToSetup);   // the game stays saved until a new one starts
+
+    if (!("speechSynthesis" in window)) el("readBtn").classList.add("hidden");
+    else {
+      let reading = 0;   // goes up each time, so an old reading can't change the button
+      const stopReading = function () { reading++; speechSynthesis.cancel(); el("readBtn").textContent = "🔊 Read it to me"; };
+      el("readBtn").addEventListener("click", function () {
+        if (el("readBtn").textContent.startsWith("⏹")) { stopReading(); return; }
+        stopReading();
+        const me = reading, parts = [...el("howTo").querySelectorAll("p, li, h3")];
+        el("readBtn").textContent = "⏹ Stop reading";
+        parts.forEach(function (part, i) {   // one piece at a time: some browsers stop in long texts
+          const words = new SpeechSynthesisUtterance(part.textContent); words.lang = "en-US"; words.rate = 0.95;
+          if (i === parts.length - 1) words.onend = function () { if (me === reading) stopReading(); };
+          speechSynthesis.speak(words);
+        });
+      });
+      addEventListener("pagehide", stopReading);
+    }
+    buildMap();
+    backToSetup();
+  </script>
+</body>
+</html>
