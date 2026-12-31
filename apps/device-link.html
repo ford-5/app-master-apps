@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Device Link</title>
+  <meta name="description" content="Link your computer, phone and tablet with a short code: make the other one beep loudly, and send words and photos straight across.">
+  <meta name="theme-color" content="#0f0b2e">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .my-code { font-size: clamp(2.2rem, 11vw, 3.4rem); font-weight: 900; letter-spacing: 0.12em; line-height: 1.1; margin: 4px 0; user-select: all; }
+    .code-box { font-size: 1.4rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; width: 9em; max-width: 100%; }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+    .two .card { margin: 0; }
+    h2 { margin: 0 0 8px; font-size: 1.15rem; }
+    .device { border: 2px solid var(--line); border-radius: 16px; padding: 12px; margin: 10px 0; }
+    .device.on { border-color: var(--teal); }
+    .device-head { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.1rem; flex-wrap: wrap; }
+    .device-head .state { font-size: 0.85rem; font-weight: 600; color: var(--soft); margin-left: auto; }
+    .device .name { overflow-wrap: anywhere; }
+    .beep-btn { width: 100%; font-size: 1.35rem; padding: 18px; margin: 10px 0; background: var(--pink); }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    textarea { width: 100%; min-height: 64px; resize: vertical; }
+    .ask { border: 3px solid var(--gold); border-radius: 16px; padding: 14px; margin: 12px 0; background: var(--card); }
+    .thing { border-top: 1px solid var(--line); padding: 10px 0; }
+    .thing pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 4px 0 8px; }
+    .thing img { display: block; max-width: 100%; max-height: 320px; border-radius: 12px; margin: 4px 0 8px; }
+    .status { min-height: 1.5em; font-weight: 700; margin: 8px 0 0; overflow-wrap: anywhere; }
+    progress { width: 100%; }
+    #alarm { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; padding: 20px; background: #e0457b; color: #fff; }
+    #alarm .bell { font-size: 6rem; line-height: 1; animation: ring 0.5s infinite alternate; }
+    #alarm h2 { font-size: 2rem; }
+    #alarm button { font-size: 1.5rem; padding: 18px 34px; background: #fff; color: #1d1640; }
+    @keyframes ring { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+    @media (prefers-reduced-motion: reduce) { #alarm .bell { animation: none; } }
+    li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <h1>📡 Device Link</h1>
+    <p class="lead">Link your devices, make one beep when it's hiding, and send words and photos straight across. Open this page on <strong>both</strong> devices and keep it open.</p>
+
+    <div id="asks" role="alert"></div>
+
+    <div class="two">
+      <section class="card">
+        <h2>1️⃣ This device</h2>
+        <label class="row">Name <input id="myName" maxlength="24" autocomplete="off" style="flex: 1; min-width: 120px;"></label>
+        <p class="hint" style="margin-bottom: 0;">My code:</p>
+        <p class="my-code" id="myCode"></p>
+        <div class="row">
+          <button class="btn ghost small" id="newCode">🎲 New code</button>
+        </div>
+        <p class="status" id="lineState" role="status"></p>
+      </section>
+      <section class="card">
+        <h2>2️⃣ Link another device</h2>
+        <p class="hint" style="margin-top: 0;">Type the code you see on the other device. You only do this on one of them.</p>
+        <form class="row" id="linkForm">
+          <input class="code-box" id="otherCode" maxlength="9" placeholder="ABC-234" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code from the other device">
+          <button class="btn">🔗 Link</button>
+        </form>
+        <p class="status" id="linkState" role="status"></p>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>🔔 Can this device make noise?</h2>
+      <div class="row">
+        <button class="btn gold" id="soundBtn">🔊 Turn sound on</button>
+        <button class="btn ghost" id="awakeBtn">☀️ Keep the screen on</button>
+      </div>
+      <p class="hint" id="soundState" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>3️⃣ My linked devices</h2>
+      <div id="devices"></div>
+    </section>
+
+    <section class="card">
+      <h2>📬 What arrived here</h2>
+      <p class="hint" id="nothing">Nothing yet. Things that arrive are not saved: copy or save what you want to keep before you close this page.</p>
+      <div id="things"></div>
+    </section>
+
+    <section class="card">
+      <h2>🤓 Good to know</h2>
+      <ul>
+        <li><strong>It only works while this page is open on both devices.</strong> A phone that is locked, or showing another app, usually can't hear the beep button. Turn on "Keep the screen on" to help.</li>
+        <li><strong>A phone needs one tap before a web page may make sound.</strong> Tap "Turn sound on" on each device. Turn the volume up too, because a page can't do that for you.</li>
+        <li><strong>It can't show where a device is.</strong> For a device that is really lost, ask a grown-up to use Apple's Find My.</li>
+        <li><strong>Only link devices of people you know.</strong> The other device always asks first. Don't send passwords or secrets.</li>
+        <li><strong>Nothing is stored online.</strong> A free helper service called PeerJS introduces the two devices, and to do that it sees their internet addresses. Then your words and photos go between the devices, scrambled on the way. On some networks they have to pass through a helper computer, still scrambled.</li>
+        <li><strong>Photos are made smaller</strong> before sending, which also removes hidden details, such as where the photo was taken.</li>
+      </ul>
+    </section>
+  </main>
+
+  <div id="alarm" class="hidden" role="alertdialog" aria-labelledby="alarmText">
+    <div class="bell">🔔</div>
+    <h2 id="alarmText"></h2>
+    <button class="btn" id="alarmStop">✋ You found me!</button>
+  </div>
+
+  <footer>App Master Apps · works straight between your devices</footer>
+
+  <!-- PeerJS (MIT license) introduces two browsers to each other. "integrity" makes the browser refuse the file if it was ever changed. -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    function make(tag, look, text) { const e = document.createElement(tag); if (look) e.className = look; if (text !== undefined) e.textContent = text; return e; }
+    function button(text, look, action) { const b = make("button", "btn " + look, text); b.type = "button"; b.addEventListener("click", action); return b; }
+
+    // =====================================================================
+    // 🧼 CLEANING: everything another device sends goes through here first.
+    // We only ever show it with textContent, so it can never act as part of the page.
+    // =====================================================================
+    const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // no 0/O, 1/I/L: they look alike
+    const PART_SIZE = 12000;                 // letters in one piece of a photo (the link refuses messages over about 16,000)
+    const BIGGEST_PHOTO = 4 * 1024 * 1024;   // 4 MB
+    const LONGEST_TEXT = 5000;
+    const cleanCode = function (raw) { const c = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return c.length === 6 && [...c].every(function (x) { return LETTERS.includes(x); }) ? c : ""; };
+    // take out invisible characters that could mess up the page or fake a name
+    const cleanName = function (raw) { return (typeof raw === "string" ? raw : "").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").trim().slice(0, 24) || "A device"; };
+    const cleanText = function (raw) { return typeof raw === "string" ? raw.replace(/[^\P{C}\n\t\u200D]/gu, "").slice(0, LONGEST_TEXT) : ""; };
+    const isHex = function (raw, length) { return typeof raw === "string" && raw.length === length && /^[0-9a-f]+$/.test(raw); };
+    const isWhole = function (n, low, high) { return Number.isInteger(n) && n >= low && n <= high; };
+    const showCode = function (code) { return code.slice(0, 3) + "-" + code.slice(3); };
+    const toHex = function (bytes) { return [...bytes].map(function (b) { return b.toString(16).padStart(2, "0"); }).join(""); };
+    const randomHex = function (bytes) { return toHex(crypto.getRandomValues(new Uint8Array(bytes))); };
+    function randomCode() {
+      let code = "";
+      while (code.length < 6) { const n = crypto.getRandomValues(new Uint8Array(1))[0]; if (n < LETTERS.length * 8) code += LETTERS[n % LETTERS.length]; }   // skipping the rest keeps every letter equally likely
+      return code;
+    }
+
+    // =====================================================================
+    // 💾 WHAT THIS DEVICE REMEMBERS: its name, its code, and the devices you said yes to
+    // =====================================================================
+    const SAVE_KEY = "amDeviceLink";
+    function guessName() {
+      const ua = navigator.userAgent;
+      if (/iPhone/.test(ua)) return "iPhone";
+      if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iPad";
+      return /Android/.test(ua) ? "Android" : /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "PC" : "My device";
+    }
+    let me = { name: guessName(), code: randomCode(), friends: {} };   // friends: code -> { name, secret }
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+      if (s && cleanCode(s.code)) {
+        me = { name: cleanName(s.name), code: cleanCode(s.code), friends: {} };
+        for (const [code, f] of Object.entries(s.friends || {}).slice(0, 12)) if (cleanCode(code) === code && f && isHex(f.secret, 64)) me.friends[code] = { name: cleanName(f.name), secret: f.secret };
+      }
+    } catch (e) { /* first visit */ }
+    function store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(me)); } catch (e) { /* works until the page closes */ } }
+
+    // =====================================================================
+    // 🔗 LINKING
+    // First time: device A types B's code, B asks its person, and on "yes" B makes a secret that both keep.
+    // Next time: each proves it knows the secret WITHOUT saying it (a "challenge"): so someone who only
+    // copies a code can't pretend to be your phone.
+    // =====================================================================
+    const PREFIX = "amlink-";
+    let peer = null, retryTimer = 0, tries = 0;
+    const links = {};          // code -> the open, checked link to that device
+    const pairing = new Set(); // codes I typed myself just now
+    const blocked = new Set(); // said "no" to these: they can't keep asking
+    const MOST_LINKS = 6;
+    let askOpen = false;
+
+    async function proof(secret, words) {
+      const bytes = Uint8Array.from(secret.match(/../g), function (h) { return parseInt(h, 16); });
+      const key = await crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      return toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(words))));
+    }
+    const lineSay = function (text) { el("lineState").textContent = text; };
+    const linkSay = function (text) { el("linkState").textContent = text; };
+
+    function goOnline() {
+      clearTimeout(retryTimer);
+      if (typeof Peer === "undefined") { lineSay("📴 No internet? The linking helper didn't load. Try reloading the page."); return; }
+      if (!window.crypto || !crypto.subtle) { lineSay("🔒 This only works on a secure page (https)."); return; }
+      if (peer) peer.destroy();
+      lineSay("⏳ Getting ready…");
+      const p = peer = new Peer(PREFIX + me.code.toLowerCase());
+      p.on("open", function () { if (p !== peer) return; tries = 0; lineSay("🟢 Ready to link"); findFriends(); });
+      p.on("connection", function (conn) { if (p === peer) listen(conn, false); });
+      p.on("disconnected", function () { if (p === peer && !p.destroyed) { lineSay("🟡 Lost the helper, trying again…"); retry(function () { p.reconnect(); }); } });
+      p.on("error", function (error) {
+        if (p !== peer) return;
+        if (error.type === "peer-unavailable") {
+          const code = cleanCode((/amlink-([a-z0-9]{6})/.exec(error.message) || [])[1]);
+          if (pairing.delete(code)) linkSay("🤔 Nobody is there with code " + showCode(code) + ". Is this page open on the other device?");
+        } else if (error.type === "unavailable-id") {
+          lineSay("🟡 This code is busy. Is this page open in another tab? Trying again…"); retry(goOnline);
+        } else if (p.destroyed) { lineSay("🟡 No connection, trying again…"); retry(goOnline); }
+      });
+    }
+    function retry(action) { clearTimeout(retryTimer); tries++; retryTimer = setTimeout(action, Math.min(30000, 1500 * tries)); }
+
+    // only ONE of two friends does the calling, or they'd call each other at the same moment
+    function findFriends() {
+      if (!peer || peer.disconnected || peer.destroyed) return;
+      for (const code of Object.keys(me.friends)) if (!links[code] && me.code < code) call(code);
+    }
+    setInterval(findFriends, 12000);
+    const calling = {};
+    function call(code) {
+      if (calling[code] && Date.now() - calling[code] < 10000 && !pairing.has(code)) return;
+      calling[code] = Date.now();
+      listen(peer.connect(PREFIX + code.toLowerCase(), { reliable: true, serialization: "json" }), true);
+    }
+
+    function listen(conn, iCalled) {
+      const code = cleanCode(String(conn.peer).startsWith(PREFIX) ? conn.peer.slice(PREFIX.length) : "");
+      if (!code || code === me.code || blocked.has(code) || conn.serialization !== "json") { conn.close(); return; }
+      const link = { conn: conn, code: code, ready: false, mine: randomHex(16), theirs: "", known: iCalled && !pairing.has(code) && !!me.friends[code], step: "hello",
+                     heard: Date.now(), budget: 30, photoOut: null, photoIn: null, beeping: false, sound: "?", note: "" };
+      const giveUp = setTimeout(function () { if (!link.ready && link.step !== "asking" && link.step !== "waiting") drop(link); }, 15000);
+      conn.on("open", function () { if (iCalled) say(link, { t: "hello", v: 1, name: me.name, nonce: link.mine, known: link.known }); });
+      conn.on("data", function (raw) {
+        if (link.gone || !raw || typeof raw !== "object") return;
+        link.heard = Date.now();
+        // too many messages at once? Close it. (Photo pieces you said yes to don't count.)
+        if (!(link.photoIn && link.photoIn.yes && raw.t === "part") && --link.budget < 0) { drop(link); return; }
+        const job = link.ready ? function () { return hear(link, raw); } : function () { return handshake(link, raw, iCalled); };
+        link.queue = (link.queue || Promise.resolve()).then(function () { return link.gone ? null : job(); }).catch(function () { drop(link); });   // one at a time, in order
+      });
+      conn.on("close", function () { clearTimeout(giveUp); drop(link); });
+      conn.on("error", function () { drop(link); });
+    }
+    function say(link, message) { try { if (link.conn.open) link.conn.send(message); } catch (e) { drop(link); } }
+
+    async function handshake(link, m, iCalled) {
+      const code = link.code, friend = me.friends[code];
+      if (!iCalled && m.t === "hello" && link.step === "hello" && isHex(m.nonce, 32)) {
+        link.theirs = m.nonce; link.name = cleanName(m.name);
+        if (m.known === true) {
+          if (!friend) { say(link, { t: "forgot" }); setTimeout(function () { drop(link); }, 500); return; }
+          link.step = "proof";
+          say(link, { t: "prove", nonce: link.mine, mac: await proof(friend.secret, "answer|" + link.theirs + link.mine) });
+          return;
+        }
+        if (askOpen || Object.keys(me.friends).length >= 12) { say(link, { t: "busy" }); setTimeout(function () { drop(link); }, 500); return; }
+        link.step = "asking";
+        askNewDevice(link);
+      } else if (!iCalled && m.t === "proof" && link.step === "proof" && friend) {
+        if (m.mac !== await proof(friend.secret, "caller|" + link.mine + link.theirs)) { drop(link); return; }
+        say(link, { t: "welcome", name: me.name });
+        ready(link);
+      } else if (iCalled && m.t === "prove" && link.known && link.step === "hello" && friend && isHex(m.nonce, 32)) {
+        link.theirs = m.nonce;
+        if (m.mac !== await proof(friend.secret, "answer|" + link.mine + link.theirs)) { drop(link); return; }
+        link.step = "waiting-ok";
+        say(link, { t: "proof", mac: await proof(friend.secret, "caller|" + link.theirs + link.mine) });
+      } else if (iCalled && m.t === "asking" && !link.known) {
+        link.step = "waiting"; linkSay("⏳ Now say yes on the other device.");
+      } else if (iCalled && m.t === "welcome" && link.known && link.step === "waiting-ok") {
+        link.name = cleanName(m.name); ready(link);
+      } else if (iCalled && m.t === "welcome" && !link.known && pairing.has(code) && isHex(m.secret, 64)) {
+        pairing.delete(code); link.name = cleanName(m.name);
+        me.friends[code] = { name: link.name, secret: m.secret }; store();
+        linkSay("🎉 Linked with " + link.name + "!"); ready(link);
+      } else if (iCalled && ["no", "busy", "forgot"].includes(m.t)) {
+        if (m.t === "forgot") { delete me.friends[code]; store(); drawDevices(); linkSay("A device forgot this one. Type its code to link again."); }
+        else linkSay(m.t === "no" ? "🙅 The other device said no." : "The other device is busy. Try again in a moment.");
+        pairing.delete(code); drop(link);
+      } else drop(link);   // anything out of order: hang up
+    }
+
+    function askNewDevice(link) {
+      askOpen = true;
+      say(link, { t: "asking" });
+      const box = make("div", "ask"), row = make("div", "row");
+      box.append(make("h2", "", "🔗 Link a new device?"), make("p", "", "“" + link.name + "” (code " + showCode(link.code) + ") wants to link with this device. It could make this device beep, send words, and ask to send photos."),
+                 make("p", "hint", "Only say yes if that code is on a device you know, right now."));
+      const done = function () { askOpen = false; clearTimeout(timer); box.remove(); link.askBox = null; };
+      const timer = setTimeout(function () { done(); say(link, { t: "no" }); setTimeout(function () { drop(link); }, 500); }, 120000);
+      link.askBox = done;
+      row.append(button("👍 Yes, link it", "", function () {
+        done(); wakeSound();   // your tap also gives the page permission to make sound
+        const secret = randomHex(32);
+        me.friends[link.code] = { name: link.name, secret: secret }; store();
+        say(link, { t: "welcome", name: me.name, secret: secret });
+        ready(link);
+      }), button("🙅 No", "ghost", function () { done(); blocked.add(link.code); say(link, { t: "no" }); setTimeout(function () { drop(link); }, 500); }));
+      box.append(row); el("asks").append(box); box.scrollIntoView({ block: "center" });
+    }
+
+    function ready(link) {
+      const old = links[link.code];
+      if (!old && Object.keys(links).length >= MOST_LINKS) { drop(link); return; }
+      links[link.code] = link; link.ready = true;
+      if (old) drop(old);
+      me.friends[link.code].name = link.name; store();
+      say(link, { t: "sound", on: soundIsOn() });
+      drawDevices();
+    }
+    function drop(link) {
+      if (link.gone) return;
+      link.gone = true;
+      if (link.askBox) link.askBox();
+      if (link.photoBox) link.photoBox.remove();
+      if (pairing.has(link.code) && !link.ready) { pairing.delete(link.code); linkSay("😕 The link didn't work. Check the code and try again."); }
+      try { link.conn.close(); } catch (e) { /* already closed */ }
+      if (alarmFrom === link) stopAlarm();
+      if (links[link.code] === link) { delete links[link.code]; drawDevices(); }
+    }
+    // a heartbeat: a phone that falls asleep doesn't say goodbye, so we notice the silence
+    setInterval(function () {
+      for (const link of Object.values(links)) {
+        if (Date.now() - link.heard > 25000) { drop(link); continue; }
+        say(link, { t: "ping" });
+      }
+    }, 7000);
+    setInterval(function () { for (const link of Object.values(links)) link.budget = Math.min(30, link.budget + 3); }, 1000);
+
+    // =====================================================================
+    // 📥 WHAT A LINKED DEVICE MAY SAY. Anything not on this list is ignored.
+    // =====================================================================
+    function hear(link, m) {
+      if (m.t === "sound") { link.sound = m.on === true ? "on" : "off"; drawState(link); }
+      else if (m.t === "beep") startAlarm(link);
+      else if (m.t === "beep-stop") { if (alarmFrom === link) stopAlarm(); }
+      else if (m.t === "beeping") { link.beeping = true; link.note = m.loud === true ? "🔔 It's beeping!" : "👀 Its screen is flashing, but it can't make sound until someone taps it."; drawState(link); }
+      else if (m.t === "beep-done") { link.beeping = false; link.note = m.found === true ? "🎉 Someone found it!" : "The beeping stopped."; drawState(link); }
+      else if (m.t === "text") { const text = cleanText(m.text); if (text.trim()) { showText(link, text); say(link, { t: "got", what: "text" }); } }
+      else if (m.t === "got") { link.note = m.what === "photo" ? "✅ Photo arrived." : "✅ Words arrived."; drawState(link); }
+      else if (m.t === "photo") offerPhoto(link, m);
+      else if (m.t === "photo-yes" && link.photoOut && m.id === link.photoOut.id && !link.photoOut.going) sendPhotoParts(link);
+      else if (m.t === "photo-no" && link.photoOut && m.id === link.photoOut.id) { link.photoOut = null; link.note = "🙅 They said no to the photo."; drawState(link); }
+      else if (m.t === "part") photoPart(link, m);
+    }
+
+    // =====================================================================
+    // 🔔 BEEPING
+    // =====================================================================
+    let audio = null, alarmFrom = null, alarmTimer = 0, tones = [];
+    const soundIsOn = function () { return !!audio && audio.state === "running"; };
+    async function wakeSound() {
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = "playback";   // newer iPhones: play even with the silent switch on
+        if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); audio.onstatechange = soundChanged; }
+        if (audio.state !== "running") await audio.resume();
+      } catch (e) { /* this device can't: soundChanged says so */ }
+      soundChanged();
+    }
+    function soundChanged() {
+      el("soundState").textContent = soundIsOn() ? "🔊 Sound is on. Now turn the volume up!" : "🔇 Sound is off. Tap the button once, so this page may beep.";
+      el("soundBtn").textContent = soundIsOn() ? "🔊 Test the beep" : "🔊 Turn sound on";
+      for (const link of Object.values(links)) say(link, { t: "sound", on: soundIsOn() });
+      if (alarmFrom && soundIsOn() && !tones.length) { siren(18); say(alarmFrom, { t: "beeping", loud: true }); }
+    }
+    // two notes, high and low, over and over. A "square" wave sounds sharp, so it's easy to hear.
+    function siren(seconds) {
+      const start = audio.currentTime + 0.05;
+      const tone = audio.createOscillator(), volume = audio.createGain();
+      tone.type = "square"; volume.gain.value = 0;
+      for (let t = 0; t < seconds; t += 0.5) {
+        tone.frequency.setValueAtTime(2300, start + t); tone.frequency.setValueAtTime(3000, start + t + 0.18);
+        volume.gain.setValueAtTime(0.9, start + t); volume.gain.setValueAtTime(0, start + t + 0.36);
+      }
+      tone.connect(volume).connect(audio.destination);
+      tone.start(start); tone.stop(start + seconds);
+      tone.onended = function () { tones = tones.filter(function (x) { return x !== tone; }); };
+      tones.push(tone);
+    }
+    function hush() { for (const t of tones) { try { t.stop(); } catch (e) { /* already quiet */ } } tones = []; }
+    function startAlarm(link) {
+      if (alarmFrom) return;
+      alarmFrom = link;
+      el("alarmText").textContent = "“" + link.name + "” is looking for this device!";
+      el("alarm").classList.remove("hidden"); el("alarmStop").focus();
+      hush();
+      if (soundIsOn()) siren(20); else if (audio) audio.resume().catch(function () {});
+      if (navigator.vibrate) { try { navigator.vibrate(Array(20).fill([600, 400]).flat()); } catch (e) { /* no buzz */ } }
+      say(link, { t: "beeping", loud: soundIsOn() });
+      alarmTimer = setTimeout(function () { stopAlarm(false); }, 20000);
+    }
+    function stopAlarm(found) {
+      clearTimeout(alarmTimer); hush();
+      if (navigator.vibrate) { try { navigator.vibrate(0); } catch (e) { /* fine */ } }
+      const link = alarmFrom; alarmFrom = null;
+      el("alarm").classList.add("hidden");
+      if (link) say(link, { t: "beep-done", found: found === true });
+    }
+    el("alarmStop").addEventListener("click", function () { stopAlarm(true); wakeSound(); });
+    el("alarm").addEventListener("pointerdown", function (e) { if (e.target.id !== "alarmStop") wakeSound(); });   // any tap lets it make noise
+    el("soundBtn").addEventListener("click", async function () { const was = soundIsOn(); await wakeSound(); if (soundIsOn() && (was || !alarmFrom) && !tones.length) siren(1); });
+
+    // ☀️ a locked phone stops web pages, so we can ask it to stay awake
+    let awake = null, wantAwake = false;
+    async function keepAwake() {
+      try { awake = await navigator.wakeLock.request("screen"); awake.addEventListener("release", function () { awake = null; awakeLabel(); }); }
+      catch (e) { awake = null; }
+      awakeLabel();
+    }
+    function awakeLabel() { el("awakeBtn").textContent = awake ? "☀️ Screen stays on ✓" : wantAwake ? "☀️ Couldn't keep it on" : "☀️ Keep the screen on"; }
+    if (!("wakeLock" in navigator)) el("awakeBtn").classList.add("hidden");
+    el("awakeBtn").addEventListener("click", function () { wantAwake = !wantAwake; if (wantAwake) keepAwake(); else if (awake) awake.release(); else awakeLabel(); });
+    document.addEventListener("visibilitychange", function () {   // back from another app: pick up where we were
+      if (document.visibilityState !== "visible") return;
+      if (wantAwake && !awake) keepAwake();
+      if (peer && peer.disconnected && !peer.destroyed) peer.reconnect();
+      findFriends(); soundChanged();
+    });
+
+    // =====================================================================
+    // 📷 PHOTOS: make it smaller → ask → send in small pieces → put together and check
+    // =====================================================================
+    async function preparePhoto(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image(); img.src = url; await img.decode();
+        // try smaller and smaller until it's a friendly size
+        for (const [side, quality] of [[1800, 0.85], [1400, 0.75], [1000, 0.7]]) {
+          const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+          const pen = c.getContext("2d"); pen.fillStyle = "#fff"; pen.fillRect(0, 0, c.width, c.height); pen.drawImage(img, 0, 0, c.width, c.height);
+          const blob = await new Promise(function (done) { c.toBlob(done, "image/jpeg", quality); });
+          if (blob && blob.size <= 1500000) return new Uint8Array(await blob.arrayBuffer());
+        }
+      } catch (e) { /* not a picture this browser can open */ } finally { URL.revokeObjectURL(url); }
+      return null;
+    }
+    function toBase64(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); }
+    async function choosePhoto(link, file) {
+      if (link.photoOut) { link.note = "One photo at a time, please."; drawState(link); return; }
+      link.note = "🖼️ Getting the photo ready…"; drawState(link);
+      const bytes = await preparePhoto(file);
+      if (!bytes || link.gone) { link.note = "😕 I couldn't open that picture."; drawState(link); return; }
+      const data = toBase64(bytes), id = randomHex(8);
+      link.photoOut = { id: id, data: data, going: false };
+      say(link, { t: "photo", id: id, size: bytes.length, parts: Math.ceil(data.length / PART_SIZE) });
+      link.note = "⏳ Waiting for a yes on the other device…"; drawState(link);
+      setTimeout(function () { if (link.photoOut && link.photoOut.id === id && !link.photoOut.going) { link.photoOut = null; link.note = "Nobody said yes to the photo."; drawState(link); } }, 120000);
+    }
+    async function sendPhotoParts(link) {
+      const out = link.photoOut, parts = Math.ceil(out.data.length / PART_SIZE); out.going = true;
+      for (let n = 0; n < parts; n++) {
+        while (!link.gone && link.conn.dataChannel && link.conn.dataChannel.bufferedAmount > 200000) await new Promise(function (r) { setTimeout(r, 30); });   // don't pour faster than it drains
+        if (link.gone) return;
+        say(link, { t: "part", id: out.id, n: n, d: out.data.slice(n * PART_SIZE, (n + 1) * PART_SIZE) });
+        if (n % 10 === 0) { link.note = "📤 Sending… " + Math.round(100 * n / parts) + "%"; drawState(link); }
+      }
+      link.photoOut = null;
+    }
+    function offerPhoto(link, m) {
+      if (link.photoIn || !isHex(m.id, 16)) return;
+      if (!isWhole(m.size, 100, BIGGEST_PHOTO) || m.parts !== Math.ceil(4 * Math.ceil(m.size / 3) / PART_SIZE)) { say(link, { t: "photo-no", id: m.id }); return; }
+      const box = make("div", "ask"), row = make("div", "row");
+      const photo = link.photoIn = { id: m.id, size: m.size, parts: m.parts, got: [], yes: false };
+      link.photoBox = box;
+      const close = function () { clearTimeout(photo.timer); box.remove(); if (link.photoIn === photo) link.photoIn = null; };
+      photo.close = close;
+      box.append(make("h2", "", "📷 “" + link.name + "” wants to send you a photo"), make("p", "hint", "About " + Math.max(1, Math.round(m.size / 1024)) + " KB."));
+      row.append(button("👍 Get it", "", function () {
+        clearTimeout(photo.timer); photo.yes = true; photo.bar = make("progress"); photo.bar.max = m.parts; photo.bar.value = 0; row.replaceWith(photo.bar);
+        photo.timer = setTimeout(close, 180000);
+        say(link, { t: "photo-yes", id: m.id });
+      }), button("🙅 No thanks", "ghost", function () { close(); say(link, { t: "photo-no", id: m.id }); }));
+      photo.timer = setTimeout(function () { close(); say(link, { t: "photo-no", id: m.id }); }, 115000);
+      box.append(row); el("asks").append(box); box.scrollIntoView({ block: "center" });
+    }
+    async function photoPart(link, m) {
+      const photo = link.photoIn;
+      if (!photo || !photo.yes || m.id !== photo.id) return;
+      if (m.n !== photo.got.length || typeof m.d !== "string" || m.d.length > PART_SIZE || !/^[A-Za-z0-9+/]+={0,2}$/.test(m.d)) { photo.close(); return; }
+      photo.got.push(m.d); photo.bar.value = photo.got.length;
+      if (photo.got.length < photo.parts) return;
+      photo.close();
+      let url = "";
+      try {
+        const bytes = Uint8Array.from(atob(photo.got.join("")), function (c) { return c.charCodeAt(0); });
+        if (bytes.length !== photo.size || bytes[0] !== 0xFF || bytes[1] !== 0xD8 || bytes[2] !== 0xFF) throw new Error("not a JPEG photo");
+        url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+        const img = new Image(); img.alt = "Photo from " + link.name; img.src = url; await img.decode();   // a broken picture stops here
+        const save = make("a", "btn small", "💾 Save"); save.href = url; save.download = "photo-" + Date.now() + ".jpg";
+        addThing(link, img, save, function () { URL.revokeObjectURL(url); });
+        say(link, { t: "got", what: "photo" });
+      } catch (e) { if (url) URL.revokeObjectURL(url); link.note = "😕 A photo arrived broken, so I threw it away."; drawState(link); }
+    }
+
+    // =====================================================================
+    // 🎨 DRAWING
+    // =====================================================================
+    function addThing(link, what, action, cleanup) {
+      el("nothing").textContent = "These are not saved: copy or save what you want to keep before you close this page.";
+      const d = make("div", "thing"), row = make("div", "row");
+      d.append(make("div", "hint", "From " + link.name + " · " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })), what);
+      d.cleanup = cleanup;
+      const away = function () { if (cleanup) cleanup(); d.remove(); };
+      row.append(action, button("🗑️ Remove", "ghost small", away)); d.append(row);
+      el("things").prepend(d);
+      while (el("things").children.length > 30) { const last = el("things").lastChild; if (last.cleanup) last.cleanup(); last.remove(); }
+    }
+    function showText(link, text) {
+      const copy = button("📋 Copy", "small", async function () {
+        try { await navigator.clipboard.writeText(text); copy.textContent = "✅ Copied"; } catch (e) { copy.textContent = "Hold the words to copy"; }
+      });
+      addThing(link, make("pre", "", text), copy);
+    }
+    function drawDevices() {
+      const codes = Object.keys(me.friends), box = el("devices");
+      // keep the cards that didn't change, so half-typed words never disappear
+      for (const card of [...box.children]) if (!codes.includes(card.dataset.code)) card.remove();
+      if (!codes.length) { box.replaceChildren(make("p", "hint", "None yet. Open this page on your other device, then type its code above.")); return; }
+      for (const code of codes) {
+        let card = [...box.children].find(function (c) { return c.dataset.code === code; });
+        if (!card) { card = deviceCard(code); box.append(card); }
+        const link = links[code];
+        card.classList.toggle("on", !!link);
+        card.querySelector(".name").textContent = me.friends[code].name;
+        for (const b of card.querySelectorAll(".needs-link")) b.disabled = !link;
+        drawState(link || { code: code });
+      }
+    }
+    function drawState(link) {
+      const card = [...el("devices").children].find(function (c) { return c.dataset.code === link.code; });
+      if (!card || (link.conn && links[link.code] !== link)) return;
+      const on = !!link.conn;
+      card.querySelector(".state").textContent = !on ? "⚪ Not connected" : link.sound === "on" ? "🟢 Connected · 🔊 can beep" : "🟢 Connected · 🔇 needs a tap for sound";
+      card.querySelector(".beep-btn").textContent = on && link.beeping ? "✋ Stop the beeping" : "📣 Make it beep!";
+      card.querySelector(".status").textContent = on ? link.note : "Open this page on that device, and it links up again by itself.";
+    }
+    function deviceCard(code) {
+      const card = make("div", "device"), head = make("div", "device-head"), row = make("div", "row");
+      card.dataset.code = code;
+      head.append(make("span", "name"), make("span", "state"));
+      const beep = button("", "beep-btn needs-link", function () { const link = links[code]; if (!link) return; say(link, { t: link.beeping ? "beep-stop" : "beep" }); });
+      const words = make("textarea"); words.maxLength = LONGEST_TEXT; words.placeholder = "Words or a web address to send…"; words.setAttribute("aria-label", "Words to send");
+      const send = button("💬 Send words", "small needs-link", function () {
+        const link = links[code], text = cleanText(words.value); if (!link || !text.trim()) return;
+        say(link, { t: "text", text: text }); words.value = ""; link.note = "📤 Sending…"; drawState(link);
+      });
+      const file = make("input", "hidden"); file.type = "file"; file.accept = "image/*";
+      file.addEventListener("change", function () { if (links[code] && file.files[0]) choosePhoto(links[code], file.files[0]); file.value = ""; });
+      const photo = button("📷 Send a photo", "small needs-link", function () { file.click(); });
+      const forget = button("Forget", "ghost small", function () {
+        if (!confirm("Forget " + me.friends[code].name + "? You can link it again with its code.")) return;
+        delete me.friends[code]; store(); if (links[code]) drop(links[code]); drawDevices();
+      });
+      row.append(send, photo, file, forget);
+      card.append(head, beep, words, row, make("p", "status"));
+      card.querySelector(".status").setAttribute("role", "status");
+      return card;
+    }
+
+    el("linkForm").addEventListener("submit", function (e) {
+      e.preventDefault(); wakeSound();
+      const code = cleanCode(el("otherCode").value);
+      if (!code) { linkSay("A code has 6 letters and numbers, like ABC-234."); return; }
+      if (code === me.code) { linkSay("😄 That's this device's own code. Type the one on the OTHER device."); return; }
+      if (links[code]) { linkSay("You're already linked with that one!"); return; }
+      if (!peer || peer.disconnected || peer.destroyed) { linkSay("Not ready yet. Wait for 🟢 Ready to link."); return; }
+      blocked.delete(code); pairing.add(code); linkSay("⏳ Looking for " + showCode(code) + "…"); el("otherCode").value = "";
+      call(code);
+    });
+    el("myName").value = me.name;
+    el("myName").addEventListener("change", function () { me.name = cleanName(el("myName").value); el("myName").value = me.name; store(); });
+    el("newCode").addEventListener("click", function () {
+      if (Object.keys(me.friends).length && !confirm("Get a new code? You'll have to link your devices again.")) return;
+      for (const link of Object.values(links)) drop(link);
+      me.code = randomCode(); me.friends = {}; store(); el("myCode").textContent = showCode(me.code); drawDevices(); goOnline();
+    });
+    addEventListener("pagehide", function () { if (peer) peer.destroy(); });
+    addEventListener("pageshow", function (e) { if (e.persisted) goOnline(); });
+
+    store();
+    el("myCode").textContent = showCode(me.code);
+    drawDevices(); soundChanged(); goOnline();
+  </script>
+</body>
+</html>
