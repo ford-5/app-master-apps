@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Easy Docs</title>
+  <meta name="description" content="A calm, simple place to write: headings, lists, links, earlier copies, read aloud, printing and Word files. Saved on your device, with no pop-ups.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .doc-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+    #title { flex: 1; min-width: 150px; font-size: 1.25rem; font-weight: 800; }
+    #saved { font-size: 0.88rem; font-weight: 700; color: var(--teal); }
+    #saved.wait { color: var(--soft); } #saved.trouble { color: var(--pink); }
+    .tools { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 7px; box-shadow: var(--shadow); }
+    .tool { min-width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; font-weight: 700; padding: 0 9px; cursor: pointer; }
+    .tool.on { background: var(--purple); color: #fff; border-color: var(--purple); }
+    .tools select { height: 40px; max-width: 150px; font-weight: 700; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--card); border: 1px solid var(--gold); border-radius: 12px; padding: 8px; margin-top: 6px; }
+    .bar input { flex: 1; min-width: 130px; }
+    .bar .where { overflow-wrap: anywhere; font-size: 0.9rem; flex: 1; min-width: 120px; }
+    /* the paper stays white, also in dark mode, so what you see is what you print */
+    #paper { background: #fff; color: #1d1640; border-radius: 10px; box-shadow: var(--shadow); margin: 10px auto; padding: clamp(18px, 6vw, 64px); min-height: 60vh; font: 17px/1.6 Georgia, "Times New Roman", serif; outline: none; overflow-wrap: break-word; white-space: pre-wrap; }
+    #paper:focus-visible { box-shadow: 0 0 0 3px var(--gold); }
+    #paper p, #paper blockquote, #paper ul, #paper ol { margin: 0 0 0.7em; }
+    #paper h1, #paper h2, #paper h3 { font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; line-height: 1.25; letter-spacing: 0; margin: 0.8em 0 0.35em; }
+    #paper h1 { font-size: 2em; } #paper h2 { font-size: 1.5em; } #paper h3 { font-size: 1.2em; }
+    #paper > :first-child { margin-top: 0; }
+    #paper blockquote { border-left: 4px solid #ffb43d; padding-left: 14px; font-style: italic; }
+    #paper a { color: #1f5fbf; }
+    #paper .reading { background: #fff3a3; }
+    .foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .doc-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding: 8px 0; }
+    .doc-row .what { flex: 1; min-width: 150px; overflow-wrap: anywhere; }
+    .doc-row .what small { display: block; color: var(--soft); }
+    .doc-row.now .what { font-weight: 800; }
+    li { margin: 3px 0; }
+    @media (max-width: 480px) {
+      main { padding: 8px; }
+      .tools { flex-wrap: nowrap; overflow-x: auto; }   /* one row you can slide, so the writing keeps its space */
+      .tools > * { flex: none; }
+    }
+    @media print {
+      @page { margin: 2cm; }
+      main { max-width: none; padding: 0; }
+      main > *:not(#paper) { display: none !important; }
+      #paper { box-shadow: none !important; padding: 0; margin: 0; min-height: 0; font-size: 12pt; }
+      #paper .reading { background: none; }
+      #paper h1, #paper h2, #paper h3 { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+
+  <main>
+    <div class="doc-head">
+      <button class="btn small" id="docsBtn" aria-expanded="false">📚 My docs</button>
+      <input id="title" maxlength="120" placeholder="Name your doc" aria-label="Name of this doc" autocomplete="off">
+      <span id="saved" role="status"></span>
+    </div>
+
+    <section class="card hidden" id="docsBox">
+      <div class="row">
+        <button class="btn small" id="newBtn">➕ New doc</button>
+        <button class="btn ghost small" id="openBtn">📂 Open a file</button>
+        <button class="btn ghost small" id="backupBtn">🧰 Back up all my docs</button>
+        <input type="file" id="fileIn" class="hidden" accept=".txt,.md,.html,.htm,.json">
+      </div>
+      <p class="hint" id="docsSay" role="status"></p>
+      <div id="docList"></div>
+      <h3 style="margin: 14px 0 4px;">⏪ Earlier copies of this doc</h3>
+      <p class="hint" style="margin: 0;">A copy is kept every few minutes while you write.</p>
+      <div id="copyList"></div>
+      <div id="binBox"></div>
+    </section>
+
+    <div class="tools" id="tools" role="toolbar" aria-label="Writing tools">
+      <button class="tool" data-do="undo" title="Undo" aria-label="Undo">↩️</button>
+      <button class="tool" data-do="redo" title="Redo" aria-label="Redo">↪️</button>
+      <button class="tool" id="linkBtn" title="Add or change a link">🔗 Link</button>
+      <button class="tool" id="allBtn" title="Select everything">Select all</button>
+      <select id="styleSel" aria-label="Kind of text"><option value="p">Normal</option><option value="h1">Title</option><option value="h2">Heading</option><option value="h3">Small heading</option><option value="blockquote">Quote</option></select>
+      <button class="tool" data-do="bold" title="Bold" aria-label="Bold"><b>B</b></button>
+      <button class="tool" data-do="italic" title="Italic" aria-label="Italic"><i>I</i></button>
+      <button class="tool" data-do="underline" title="Underline" aria-label="Underline"><u>U</u></button>
+      <button class="tool" data-do="strikeThrough" title="Cross out" aria-label="Cross out"><s>S</s></button>
+      <button class="tool" data-do="insertUnorderedList" title="Dots list" aria-label="Dots list">•≡</button>
+      <button class="tool" data-do="insertOrderedList" title="Number list" aria-label="Number list">1≡</button>
+      <button class="tool" data-do="outdent" title="Move list left" aria-label="Move list left">⇤</button>
+      <button class="tool" data-do="indent" title="Move list right" aria-label="Move list right">⇥</button>
+      <select id="alignSel" aria-label="Line up"><option value="justifyLeft">⬅️ Left</option><option value="justifyCenter">↔️ Middle</option><option value="justifyRight">➡️ Right</option></select>
+      <select id="colorSel" aria-label="Text color"><option value="">🎨 Color</option><option value="#1d1640">Black</option><option value="#c0392b">Red</option><option value="#1f5fbf">Blue</option><option value="#1e7d46">Green</option><option value="#6b3fc0">Purple</option></select>
+      <select id="markSel" aria-label="Highlight"><option value="">🖍️ Highlight</option><option value="#ffffff">None</option><option value="#fff3a3">Yellow</option><option value="#c9f2d0">Green</option><option value="#ffd3e4">Pink</option></select>
+      <button class="tool" id="plainBtn" title="Take the formatting off the selected words">🧽 Plain</button>
+      <button class="tool" id="findBtn" title="Find and replace">🔎 Find</button>
+    </div>
+
+    <form class="bar hidden" id="linkBar">
+      <input id="linkText" aria-label="Words to show" placeholder="Words to show" maxlength="300">
+      <input id="linkUrl" aria-label="Web address" placeholder="Web address, like example.com" maxlength="2000" autocapitalize="off" spellcheck="false" inputmode="url">
+      <button class="btn small">✅ Put link in</button>
+      <button class="btn ghost small" type="button" id="linkClose">Cancel</button>
+      <span class="hint" id="linkSay" role="status"></span>
+    </form>
+    <div class="bar hidden" id="linkInfo">
+      <span class="where" id="linkWhere"></span>
+      <button class="btn small" id="linkOpen">Open</button><button class="btn ghost small" id="linkEdit">Change</button><button class="btn ghost small" id="linkOff">Remove link</button>
+    </div>
+    <form class="bar hidden" id="findBar">
+      <input id="findText" aria-label="Find" placeholder="Find"><input id="swapText" aria-label="Replace with" placeholder="Replace with">
+      <button class="btn small">Next</button><button class="btn ghost small" type="button" id="swapOne">Replace</button><button class="btn ghost small" type="button" id="swapAll">Replace all</button>
+      <button class="btn ghost small" type="button" id="findClose">Close</button><span class="hint" id="findSay" role="status"></span>
+    </form>
+
+    <div id="paper" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your doc" autocorrect="off" autocapitalize="sentences" spellcheck="true"></div>
+
+    <div class="card foot no-print">
+      <span id="count" class="hint"></span>
+      <span class="row">
+        <button class="btn ghost small" id="readBtn">🔊 Read aloud</button>
+        <button class="btn ghost small" id="printBtn">🖨️ Print or PDF</button>
+        <select id="exportSel" aria-label="Save as a file"><option value="">💾 Save as a file</option><option value="docx">Word file (.docx)</option><option value="html">Web page (.html)</option><option value="txt">Only words (.txt)</option></select>
+        <label class="hint"><input type="checkbox" id="spell" checked> Spelling lines</label>
+      </span>
+    </div>
+
+    <section class="card no-print">
+      <h2 style="margin-top: 0;">💡 Made to fix what bugs people</h2>
+      <ul>
+        <li><strong>Formatting that changes by itself:</strong> pasted words keep their headings, lists, links and bold, but leave odd fonts and sizes behind. Nothing turns into a list or gets "corrected" unless you press the button.</li>
+        <li><strong>Lost work:</strong> it saves when you stop typing for a moment, keeps earlier copies, and has a bin for deleted docs.</li>
+        <li><strong>Slow long docs:</strong> it's small and light, with only the tools most people use.</li>
+        <li><strong>Trouble offline:</strong> your docs live on this device. You need internet to open this page, but not to keep writing in it.</li>
+        <li><strong>Pop-ups in the way:</strong> there are none. No account and no AI bubbles either.</li>
+      </ul>
+      <p class="hint">Your docs are only in this browser on this device. Browsers can clear saved things, and Safari may do that if you don't visit for a week. So press 🧰 Back up all my docs now and then. No pictures or tables yet, and it can't open Word files yet.</p>
+    </section>
+  </main>
+
+  <footer>App Master Apps · your docs stay on this device</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const paper = el("paper");
+    function make(tag, look, text) { const e = document.createElement(tag); if (look) e.className = look; if (text !== undefined) e.textContent = text; return e; }
+    function button(text, look, action) { const b = make("button", "btn small " + look, text); b.type = "button"; b.addEventListener("click", action); return b; }
+
+    // =====================================================================
+    // 🧼 THE CLEANER. Everything that comes in (pasted, opened from a file, or loaded) is taken
+    // apart and built again from a short list of allowed pieces. Odd fonts, hidden code and
+    // tracking pictures aren't on the list, so they can't get through.
+    // =====================================================================
+    const COLORS = ["#c0392b", "#1f5fbf", "#1e7d46", "#6b3fc0"], MARKS = ["#fff3a3", "#c9f2d0", "#ffd3e4"];
+    const SKIP = new Set("SCRIPT STYLE IFRAME OBJECT EMBED SVG MATH TEMPLATE NOSCRIPT HEAD TITLE META LINK INPUT BUTTON SELECT TEXTAREA IMG PICTURE VIDEO AUDIO CANVAS".split(" "));
+    const BLOCKS = "p,div,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,li,pre,table,tr,td,th,section,article,header,footer,main,aside,figure,hr,dl,dt,dd,address";
+    const KIND = { H1: "h1", H2: "h2", H3: "h3", H4: "h3", H5: "h3", H6: "h3", BLOCKQUOTE: "blockquote" };
+    const INLINE = { B: "b", STRONG: "b", I: "i", EM: "i", U: "u", INS: "u", S: "s", STRIKE: "s", DEL: "s" };
+    function hex(color) {
+      if (/^#[0-9a-f]{6}$/i.test(color)) return color.toLowerCase();
+      const m = /^rgb\((\d+), ?(\d+), ?(\d+)\)$/.exec(color || "");
+      return m ? "#" + m.slice(1).map(function (n) { return Number(n).toString(16).padStart(2, "0"); }).join("") : "";
+    }
+    function safeUrl(raw) {
+      let text = String(raw || "").trim();
+      if (!text) return "";
+      if (/^[^\s@/:]+@[^\s@/]+\.[^\s@/]+$/.test(text)) text = "mailto:" + text;
+      else if (!/^[a-z][a-z0-9+.-]*:/i.test(text) || /^[^/:]+\.[^/:]+:\d+/.test(text)) text = "https://" + text;
+      try { const u = new URL(text); return ["http:", "https:", "mailto:", "tel:"].includes(u.protocol) && (u.hostname.includes(".") || u.hostname === "localhost" || !u.protocol.startsWith("http")) ? u.href : ""; } catch (e) { return ""; }
+    }
+    const blocky = function (n) { return n.nodeType === 1 && (n.matches(BLOCKS) || !!n.querySelector(BLOCKS)); };
+
+    function inlinePart(node, pasted) {
+      const out = document.createDocumentFragment();
+      if (node.nodeType === 3) { const words = node.data.replace(/\u00a0/g, " "); out.append(pasted ? words.replace(/[ \t]*[\r\n]+[ \t]*/g, " ") : words); return out; }
+      if (node.nodeType !== 1 || SKIP.has(node.nodeName.toUpperCase())) return out;
+      if (node.nodeName === "BR") { out.append(document.createElement("br")); return out; }
+      const css = node.style || {}, wraps = [], weight = css.fontWeight;
+      let tag = INLINE[node.nodeName];
+      if (tag === "b" && (weight === "normal" || weight === "400")) tag = "";          // Google Docs wraps everything in a "not bold" bold
+      if (tag) wraps.push(document.createElement(tag));
+      if (tag !== "b" && (weight === "bold" || Number(weight) >= 600)) wraps.push(document.createElement("b"));
+      if (tag !== "i" && css.fontStyle === "italic") wraps.push(document.createElement("i"));
+      const line = (css.textDecorationLine || css.textDecoration || "");
+      if (tag !== "u" && line.includes("underline") && !node.closest("a") && !node.querySelector("a")) wraps.push(document.createElement("u"));
+      if (tag !== "s" && line.includes("line-through")) wraps.push(document.createElement("s"));
+      if (node.nodeName === "A") { const url = safeUrl(node.getAttribute("href")); if (url) { const a = document.createElement("a"); a.href = url; a.rel = "noopener noreferrer"; wraps.push(a); } }
+      if (!pasted) {
+        const color = hex(css.color || node.getAttribute("color")), mark = hex(css.backgroundColor);
+        if (COLORS.includes(color) || MARKS.includes(mark)) { const s = document.createElement("span"); if (COLORS.includes(color)) s.style.color = color; if (MARKS.includes(mark)) s.style.backgroundColor = mark; wraps.push(s); }
+      }
+      let place = out;
+      for (const w of wraps) { place.append(w); place = w; }
+      for (const child of node.childNodes) place.append(inlinePart(child, pasted));
+      return out;
+    }
+    function listPart(node, pasted) {
+      const list = document.createElement(node.nodeName === "OL" ? "ol" : "ul");
+      for (const child of node.childNodes) {
+        if (child.nodeType !== 1) continue;
+        if (child.nodeName === "UL" || child.nodeName === "OL") { const inner = listPart(child, pasted); if (inner.children.length) { if (!list.lastChild) list.append(document.createElement("li")); list.lastChild.append(inner); } continue; }
+        const li = document.createElement("li");
+        (function fill(from) {
+          for (const n of from.childNodes) {
+            if (n.nodeName === "UL" || n.nodeName === "OL") { const inner = listPart(n, pasted); if (inner.children.length) li.append(inner); }
+            else if (blocky(n)) { if (li.textContent.trim()) li.append(document.createElement("br")); fill(n); }
+            else if (n.nodeType !== 3 || n.data.trim() || li.lastChild) li.append(inlinePart(n, pasted));
+          }
+        })(child);
+        if (!li.childNodes.length) li.append(document.createElement("br"));
+        list.append(li);
+      }
+      return list;
+    }
+    function blockParts(node, out, kind, align, pasted) {
+      let run = null;
+      const flush = function () { if (run && (run.textContent.trim() || run.querySelector("br"))) out.append(run); run = null; };
+      for (const child of node.childNodes) {
+        if (child.nodeType !== 1 && child.nodeType !== 3) continue;
+        if (child.nodeType === 1 && SKIP.has(child.nodeName.toUpperCase())) continue;
+        if (blocky(child)) {
+          flush();
+          if (child.nodeName === "UL" || child.nodeName === "OL") { const list = listPart(child, pasted); if (list.children.length) out.append(list); }
+          else blockParts(child, out, KIND[child.nodeName] || kind, ["center", "right"].includes(child.style.textAlign) ? child.style.textAlign : align, pasted);
+        } else if (run || child.nodeType === 1 || child.data.trim()) {
+          if (!run) { run = document.createElement(kind); if (align) run.style.textAlign = align; }
+          run.append(inlinePart(child, pasted));
+        }
+      }
+      flush();
+    }
+    // Microsoft Word pastes lists as plain lines with a dot typed in front. Turn them back into lists.
+    function fixWordLists(body) {
+      let list = null;
+      for (const p of [...body.querySelectorAll("p")]) {
+        if (!/mso-list:\s*l\d/i.test(p.getAttribute("style") || "")) { list = null; continue; }
+        const dot = [...p.querySelectorAll("span")].find(function (s) { return /mso-list:\s*ignore/i.test(s.getAttribute("style") || ""); });
+        const kind = dot && /[0-9a-z]+[.)]/i.test(dot.textContent) ? "ol" : "ul";
+        if (dot) dot.remove();
+        if (!list || list.localName !== kind || list.nextElementSibling !== p) { list = body.ownerDocument.createElement(kind); p.before(list); }
+        const li = body.ownerDocument.createElement("li"); li.append(...p.childNodes); list.append(li); p.remove();
+      }
+    }
+    function clean(html, pasted) {
+      const body = new DOMParser().parseFromString(String(html), "text/html").body;   // a parsed page is asleep: nothing in it can run
+      if (pasted) fixWordLists(body);
+      const out = document.createElement("div");
+      blockParts(body, out, "p", "", pasted);
+      return out;
+    }
+    const cleanHtml = function (html, pasted) { return clean(html, pasted).innerHTML; };
+    function textToHtml(text) {
+      const box = make("div");
+      for (const line of String(text).replace(/\r\n?/g, "\n").split("\n")) { const p = make("p", "", line); if (!line) p.append(document.createElement("br")); box.append(p); }
+      return box.innerHTML;
+    }
+
+    // =====================================================================
+    // 💾 SAVING in IndexedDB: a little database inside the browser, with much more room than localStorage
+    // =====================================================================
+    let db = null;
+    function openDb() {
+      return new Promise(function (done) {
+        try {
+          const ask = indexedDB.open("amEasyDocs", 1);
+          ask.onupgradeneeded = function () { ask.result.createObjectStore("docs", { keyPath: "id" }); ask.result.createObjectStore("copies", { keyPath: "id" }).createIndex("doc", "doc"); };
+          ask.onsuccess = function () { db = ask.result; db.onversionchange = function () { db.close(); }; done(true); };
+          ask.onerror = ask.onblocked = function () { done(false); };
+        } catch (e) { done(false); }
+      });
+    }
+    function inDb(stores, mode, work) {
+      return new Promise(function (done, fail) {
+        if (!db) { fail(new Error("no database")); return; }
+        const t = db.transaction(stores, mode); let result;
+        t.oncomplete = function () { done(result); }; t.onerror = t.onabort = function () { fail(t.error || new Error("not saved")); };
+        work(t, function (r) { result = r; });
+      });
+    }
+    const allDocs = function () { return inDb(["docs"], "readonly", function (t, give) { const q = t.objectStore("docs").getAll(); q.onsuccess = function () { give(q.result); }; }); };
+    const getDoc = function (id) { return inDb(["docs"], "readonly", function (t, give) { const q = t.objectStore("docs").get(id); q.onsuccess = function () { give(q.result); }; }); };
+    const putDoc = function (d) { return inDb(["docs"], "readwrite", function (t) { t.objectStore("docs").put(d); }); };
+    const copiesOf = function (id) { return inDb(["copies"], "readonly", function (t, give) { const q = t.objectStore("copies").index("doc").getAll(id); q.onsuccess = function () { give(q.result.sort(function (a, b) { return b.when - a.when; })); }; }); };
+    const newId = function () { return crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2); };
+    const freshDoc = function (title, html) { return { id: newId(), title: title || "", html: html || "", rev: 0, made: Date.now(), changed: Date.now(), binned: 0 }; };
+
+    let spot = null;   // where your cursor was, because pressing a menu makes the paper forget it
+    let doc = null, dirty = false, saveTimer = 0, firstChange = 0, lastCopy = 0, saving = Promise.resolve();
+    const DRAFT = "amEasyDocsDraft";
+    function sayTo(id, text, look) { const s = el(id); s.textContent = text; if (look !== undefined) s.className = look; }
+    const hasWords = function (html) { return !!html.replace(/<[^>]*>|&nbsp;/g, "").trim(); };
+
+    function touched() {
+      dirty = true; sayTo("saved", "✏️ Writing…", "wait");
+      if (!firstChange) firstChange = Date.now();
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(save, Date.now() - firstChange > 5000 ? 0 : 600);   // when you pause, or every 5 seconds if you never do
+    }
+    function save() {
+      clearTimeout(saveTimer);
+      saving = saving.then(saveNow);   // one save at a time, in order
+      return saving;
+    }
+    async function saveNow() {
+      if (!dirty || !doc) return;
+      dirty = false; firstChange = 0;
+      const now = Object.assign({}, doc, { title: el("title").value.trim(), html: cleanHtml(paper.innerHTML), changed: Date.now(), rev: doc.rev + 1 });
+      const before = doc.html;
+      try {
+        const clash = await inDb(["docs", "copies"], "readwrite", function (t, give) {
+          const docs = t.objectStore("docs"), ask = docs.get(doc.id);
+          ask.onsuccess = function () {
+            // the same doc was changed in another tab? Keep BOTH, never write over one.
+            if (ask.result && ask.result.rev !== doc.rev) { now.id = newId(); now.title = (now.title || "No name") + " (other copy)"; now.rev = 1; give(true); }
+            docs.put(now);
+            if (hasWords(before) && before !== now.html && Date.now() - lastCopy > 180000) { t.objectStore("copies").put({ id: newId(), doc: now.id, when: Date.now(), title: doc.title, html: before }); lastCopy = Date.now(); }
+          };
+        });
+        doc = now;
+        if (clash) { el("title").value = now.title; rememberOpen(); }
+        try { localStorage.removeItem(DRAFT); } catch (e) { /* fine */ }
+        if (!dirty) sayTo("saved", clash ? "✅ Saved as another copy, because this doc was also changed in another tab" : "✅ Saved", "");
+        trimCopies(doc.id);
+      } catch (e) { dirty = true; sayTo("saved", "⚠️ Not saved! Use “Save as a file” to keep your words.", "trouble"); }
+    }
+    async function trimCopies(id) {
+      try { const extra = (await copiesOf(id)).slice(25); if (extra.length) await inDb(["copies"], "readwrite", function (t) { for (const c of extra) t.objectStore("copies").delete(c.id); }); } catch (e) { /* later */ }
+    }
+    function keepCopy(why) {   // right before something big, like Replace all
+      const html = cleanHtml(paper.innerHTML);
+      if (!hasWords(html)) return Promise.resolve();
+      lastCopy = Date.now();
+      return inDb(["copies"], "readwrite", function (t) { t.objectStore("copies").put({ id: newId(), doc: doc.id, when: Date.now(), title: el("title").value.trim(), html: html, why: why }); }).catch(function () {});
+    }
+    // closing the page: the database may be too slow, so put the last words in localStorage as well
+    function leaving() {
+      if (!dirty || !doc) return;
+      try { localStorage.setItem(DRAFT, JSON.stringify({ id: doc.id, rev: doc.rev, title: el("title").value.trim(), html: cleanHtml(paper.innerHTML), changed: Date.now() })); } catch (e) { /* too big: the normal save below still tries */ }
+      save();
+    }
+    addEventListener("pagehide", leaving);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") leaving(); });
+    function rememberOpen() { try { localStorage.setItem("amEasyDocsOpen", doc.id); } catch (e) { /* fine */ } }
+
+    function showDoc(d) {
+      stopReading();
+      doc = d; dirty = false; lastCopy = 0; firstChange = 0; clearTimeout(saveTimer);
+      el("title").value = d.title; spot = null; paper.innerHTML = cleanHtml(d.html) || "<p><br></p>";
+      sayTo("saved", d.rev ? "✅ Saved" : "", ""); hideBars(); countSoon(); rememberOpen(); drawTools();
+    }
+    async function openDoc(id) { await save(); const d = await getDoc(id); if (d) { showDoc(d); drawDocs(); } }
+    async function startDoc(title, html) {
+      await save();
+      const d = freshDoc(title, html);
+      if (html) { d.rev = 1; await putDoc(d); }   // an empty doc isn't saved until you write in it
+      showDoc(d); drawDocs();
+    }
+
+    // =====================================================================
+    // 📚 MY DOCS, EARLIER COPIES, THE BIN
+    // =====================================================================
+    const whenText = function (t) { return new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+    function docRow(name, small, ...buttons) { const r = make("div", "doc-row"), w = make("div", "what", name); w.append(make("small", "", small)); r.append(w, ...buttons); return r; }
+    async function drawDocs() {
+      if (el("docsBox").classList.contains("hidden")) return;
+      let docs = [], copies = [];
+      try { docs = await allDocs(); copies = await copiesOf(doc.id); } catch (e) { sayTo("docsSay", "⚠️ This browser won't let the page save docs. Use “Save as a file” instead."); return; }
+      docs.sort(function (a, b) { return b.changed - a.changed; });
+      const here = docs.filter(function (d) { return !d.binned; }), bin = docs.filter(function (d) { return d.binned; });
+      el("docList").replaceChildren(...(here.length ? here.map(function (d) {
+        const r = docRow(d.title || "No name yet", whenText(d.changed),
+          button(d.id === doc.id ? "📖 Open now" : "Open", d.id === doc.id ? "ghost" : "", function () { openDoc(d.id); }),
+          button("🗑️", "ghost", async function () {
+            await save(); const latest = await getDoc(d.id); if (!latest) return;
+            await putDoc(Object.assign(latest, { binned: Date.now(), rev: latest.rev + 1 }));
+            if (d.id === doc.id) showDoc(freshDoc());
+            sayTo("docsSay", "Moved to the bin. You can put it back below."); drawDocs();
+          }));
+        r.lastChild.setAttribute("aria-label", "Move " + (d.title || "this doc") + " to the bin");
+        if (d.id === doc.id) r.classList.add("now");
+        return r;
+      }) : [make("p", "hint", "No docs yet. Just start writing below!")]));
+      el("copyList").replaceChildren(...(copies.length ? copies.map(function (c) {
+        const words = countWords(textOf(clean(c.html)));
+        return docRow(whenText(c.when), words + " words" + (c.why ? " · " + c.why : ""), button("⏪ Go back to this", "ghost", async function () {
+          await keepCopy("before going back");
+          paper.innerHTML = cleanHtml(c.html); el("title").value = c.title || el("title").value; touched(); await save(); countSoon(); drawDocs();
+          sayTo("docsSay", "Done! The version you had is kept as a copy too.");
+        }));
+      }) : [make("p", "hint", "None yet.")]));
+      el("binBox").replaceChildren();
+      if (bin.length) {
+        el("binBox").append(Object.assign(make("h3", "", "🗑️ Bin"), { style: "margin: 14px 0 4px" }), ...bin.map(function (d) {
+          return docRow(d.title || "No name", "Binned " + whenText(d.binned),
+            button("Put back", "", async function () { await putDoc(Object.assign(d, { binned: 0, rev: d.rev + 1 })); drawDocs(); }),
+            button("Delete forever", "ghost", async function () {
+              if (!confirm("Delete “" + (d.title || "No name") + "” and its earlier copies forever? This can't be undone.")) return;
+              const old = await copiesOf(d.id);
+              await inDb(["docs", "copies"], "readwrite", function (t) { t.objectStore("docs").delete(d.id); for (const c of old) t.objectStore("copies").delete(c.id); }); drawDocs();
+            }));
+        }));
+      }
+    }
+    el("docsBtn").addEventListener("click", function () { const shut = el("docsBox").classList.toggle("hidden"); el("docsBtn").setAttribute("aria-expanded", String(!shut)); sayTo("docsSay", ""); save().then(drawDocs); });
+    el("newBtn").addEventListener("click", async function () { await startDoc(); el("docsBox").classList.add("hidden"); el("docsBtn").setAttribute("aria-expanded", "false"); el("title").focus(); });
+    el("backupBtn").addEventListener("click", async function () {
+      await save(); const docs = await allDocs();
+      download("easy-docs-backup-" + new Date().toISOString().slice(0, 10) + ".json", "application/json", JSON.stringify({ app: "easy-docs", version: 1, docs: docs.map(function (d) { return { title: d.title, html: d.html, made: d.made, changed: d.changed, binned: d.binned }; }) }));
+      sayTo("docsSay", "Backed up " + docs.length + " docs. Use 📂 Open a file to bring them back.");
+    });
+    el("openBtn").addEventListener("click", function () { el("fileIn").click(); });
+    el("fileIn").addEventListener("change", async function () {
+      const file = el("fileIn").files[0]; el("fileIn").value = ""; if (!file) return;
+      if (file.size > 30 * 1024 * 1024) { sayTo("docsSay", "That file is too big (over 30 MB)."); return; }
+      const text = await file.text(), name = file.name.replace(/\.[^.]+$/, "").slice(0, 120);
+      try {
+        if (/\.json$/i.test(file.name)) {
+          const data = JSON.parse(text);
+          if (data.app !== "easy-docs" || !Array.isArray(data.docs)) throw new Error("not a backup");
+          const now = Date.now(), time = function (t) { return Number.isFinite(t) && t > 0 && t <= now ? t : now; };
+          const list = data.docs.slice(0, 5000).filter(function (d) { return d && typeof d.html === "string"; })
+            .map(function (d) { return Object.assign(freshDoc(String(d.title || "").slice(0, 120), cleanHtml(d.html)), { rev: 1, made: time(d.made), changed: time(d.changed), binned: d.binned ? time(d.binned) : 0 }); });
+          await inDb(["docs"], "readwrite", function (t) { for (const d of list) t.objectStore("docs").put(d); });
+          sayTo("docsSay", "Brought back " + list.length + " docs. Docs you already had are still here too."); drawDocs();
+        } else { await startDoc(name, /\.html?$/i.test(file.name) ? cleanHtml(text, true) : textToHtml(text)); sayTo("docsSay", "Opened " + name + "."); }
+      } catch (e) { sayTo("docsSay", "😕 I couldn't open that file."); }
+    });
+
+    // =====================================================================
+    // ✍️ THE TOOLS
+    // =====================================================================
+
+    // looks where the cursor is RIGHT NOW. The browser's own "selection changed" message can come late.
+    function noteSpot() {
+      const s = getSelection(), inside = s.rangeCount > 0 && paper.contains(s.anchorNode) && paper.contains(s.focusNode);
+      if (inside) spot = s.getRangeAt(0).cloneRange();
+      return inside;
+    }
+    function setSpot(range) { spot = range.cloneRange(); paper.focus({ preventScroll: true }); getSelection().removeAllRanges(); getSelection().addRange(range); }
+    document.addEventListener("selectionchange", function () { if (noteSpot()) drawTools(); });
+    function backToSpot() {
+      noteSpot();
+      paper.focus({ preventScroll: true });
+      const s = getSelection();
+      if (spot && paper.contains(spot.startContainer) && paper.contains(spot.endContainer)) { s.removeAllRanges(); s.addRange(spot); }
+      else { s.selectAllChildren(paper); s.collapseToEnd(); }
+    }
+    // execCommand is an old browser tool, but it's the only one where Undo knows about every step
+    function run(command, value, withCss) { backToSpot(); document.execCommand("styleWithCSS", false, !!withCss); document.execCommand(command, false, value); }
+    // browsers sometimes slip fonts and sizes in when lines join. Take them out again.
+    function scrub() {
+      for (const n of paper.querySelectorAll("[style], font, [class]:not(.reading)")) {
+        const color = hex(n.style.color || n.getAttribute("color")), mark = hex(n.style.backgroundColor), align = n.style.textAlign;
+        const want = (COLORS.includes(color) ? "color: " + color + ";" : "") + (MARKS.includes(mark) ? "background-color: " + mark + ";" : "") + (["center", "right"].includes(align) ? "text-align: " + align + ";" : "");
+        if (want) { if (n.getAttribute("style") !== want) n.setAttribute("style", want); } else n.removeAttribute("style");
+        for (const extra of ["color", "face", "size"]) if (n.nodeName === "FONT") n.removeAttribute(extra);
+        if (!n.classList.contains("reading")) n.removeAttribute("class");
+      }
+    }
+    paper.addEventListener("input", function () {
+      if (!paper.firstElementChild) { document.execCommand("formatBlock", false, "p"); }
+      scrub(); touched(); countSoon();
+    });
+    el("title").addEventListener("input", touched);
+    paper.addEventListener("paste", function (e) {
+      const data = e.clipboardData; if (!data) return;
+      e.preventDefault();
+      const html = data.getData("text/html"), text = data.getData("text/plain");
+      let good = html ? cleanHtml(html, true) : "";
+      if (!good && !text) return;
+      if (!good) good = textToHtml(text);
+      const box = make("div"); box.innerHTML = good;
+      // one single line goes in as words, not as a new paragraph
+      if (box.children.length === 1 && box.firstChild.nodeName === "P") good = box.firstChild.innerHTML;
+      document.execCommand("insertHTML", false, good);
+    });
+    paper.addEventListener("drop", function (e) { e.preventDefault(); });   // dropping a file would replace the page
+    paper.addEventListener("dragover", function (e) { e.preventDefault(); });
+    paper.addEventListener("keydown", function (e) {
+      const key = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && key === "k") { e.preventDefault(); openLinkBar(); }
+      else if ((e.metaKey || e.ctrlKey) && key === "s") { e.preventDefault(); save(); }
+      else if (e.key === "Tab" && inList()) { e.preventDefault(); run(e.shiftKey ? "outdent" : "indent"); }
+    });
+    const nodeAtSpot = function () { noteSpot(); if (!spot) return null; const n = spot.startContainer; return n.nodeType === 1 ? n : n.parentElement; };
+    const inList = function () { const n = nodeAtSpot(); return !!(n && n.closest("#paper li")); };
+    const linkAtSpot = function () { const n = nodeAtSpot(); const a = n && n.closest("a"); return a && paper.contains(a) ? a : null; };
+
+    for (const b of el("tools").querySelectorAll("button")) b.addEventListener("mousedown", function (e) { e.preventDefault(); });   // don't steal the cursor
+    for (const b of el("tools").querySelectorAll("[data-do]")) b.addEventListener("click", function () {
+      const what = b.dataset.do;
+      if ((what === "indent" || what === "outdent") && !inList()) return;   // only lists move, so normal text never gets odd spaces
+      run(what); drawTools();
+    });
+    el("styleSel").addEventListener("change", function () { const kind = el("styleSel").value; if (inList() && kind !== "p") run(document.queryCommandState("insertOrderedList") ? "insertOrderedList" : "insertUnorderedList"); run("formatBlock", "<" + kind + ">"); drawTools(); });
+    el("alignSel").addEventListener("change", function () { run(el("alignSel").value, null, true); });
+    el("colorSel").addEventListener("change", function () { run("foreColor", el("colorSel").value, true); el("colorSel").value = ""; });
+    el("markSel").addEventListener("change", function () { run("hiliteColor", el("markSel").value, true); el("markSel").value = ""; });
+    el("plainBtn").addEventListener("click", function () { run("removeFormat"); });
+    el("allBtn").addEventListener("click", function () { paper.focus({ preventScroll: true }); getSelection().selectAllChildren(paper); spot = getSelection().getRangeAt(0).cloneRange(); sayTo("count", "Everything is selected: " + countWords(textOf(paper)) + " words"); });
+    el("spell").addEventListener("change", function () { paper.spellcheck = el("spell").checked; });
+
+    function drawTools() {
+      for (const b of el("tools").querySelectorAll("[data-do]")) {
+        if (["undo", "redo", "indent", "outdent"].includes(b.dataset.do)) continue;
+        let on = false; try { on = document.queryCommandState(b.dataset.do); } catch (e) { /* no answer */ }
+        b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+      }
+      const n = nodeAtSpot(), block = n && n.closest("h1,h2,h3,blockquote,p,li");
+      el("styleSel").value = block && paper.contains(block) && block.nodeName !== "LI" ? block.localName : "p";
+      el("alignSel").value = { center: "justifyCenter", right: "justifyRight" }[block && block.style.textAlign] || "justifyLeft";
+      const a = linkAtSpot();
+      el("linkInfo").classList.toggle("hidden", !a || !el("linkBar").classList.contains("hidden"));
+      if (a) el("linkWhere").textContent = "🔗 " + a.href;
+    }
+
+    // 🔗 links
+    let changing = null;
+    function hideBars() { for (const id of ["linkBar", "linkInfo", "findBar"]) el(id).classList.add("hidden"); changing = null; }
+    function openLinkBar() {
+      noteSpot();
+      const a = linkAtSpot(), picked = spot ? spot.toString() : "";
+      hideBars(); changing = a;
+      el("linkText").value = a ? a.textContent : picked.replace(/\s+/g, " ").slice(0, 300); el("linkUrl").value = a ? a.href : safeUrl(/^\S+\.\S+$/.test(picked.trim()) ? picked : "");
+      sayTo("linkSay", ""); el("linkBar").classList.remove("hidden"); el(el("linkText").value ? "linkUrl" : "linkText").focus();
+    }
+    el("linkBtn").addEventListener("click", openLinkBar);
+    el("linkEdit").addEventListener("click", openLinkBar);
+    el("linkClose").addEventListener("click", function () { hideBars(); backToSpot(); });
+    el("linkOpen").addEventListener("click", function () { const a = linkAtSpot(), url = a && safeUrl(a.getAttribute("href")); if (url) window.open(url, "_blank", "noopener,noreferrer"); });
+    function selectNode(a) { const r = document.createRange(); r.selectNode(a); setSpot(r); }
+    el("linkOff").addEventListener("click", function () { const a = linkAtSpot(); if (!a) return; const r = document.createRange(); r.selectNodeContents(a); setSpot(r); run("unlink"); drawTools(); });
+    el("linkBar").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const url = safeUrl(el("linkUrl").value), words = el("linkText").value.trim();
+      if (!url) { sayTo("linkSay", "That doesn't look like a web address. Try something like example.com"); return; }
+      const same = spot && !spot.collapsed && spot.toString().replace(/\s+/g, " ").trim() === words;
+      if (!changing && same) run("createLink", url);   // keeps bold and other looks inside the words
+      else {
+        if (changing) selectNode(changing);
+        const a = make("a", "", words || url.replace(/^(https?:\/\/|mailto:)/, "").replace(/\/$/, "")); a.href = url;
+        run("insertHTML", a.outerHTML);
+      }
+      hideBars(); drawTools();
+    });
+
+    // 🔎 find and replace: looks through each paragraph, also when a word is half bold
+    function findAll(needle) {
+      const found = []; if (!needle) return found;
+      const low = needle.toLowerCase();
+      for (const block of paper.querySelectorAll("p,h1,h2,h3,blockquote,li")) {
+        const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, function (t) { return t.parentElement.closest("p,h1,h2,h3,blockquote,li") === block ? 1 : 2; });
+        const nodes = []; let text = "";
+        while (walk.nextNode()) { nodes.push({ node: walk.currentNode, at: text.length }); text += walk.currentNode.data; }
+        const lowText = text.toLowerCase(); if (lowText.length !== text.length) continue;   // a few rare letters change length: skip, don't guess
+        for (let i = lowText.indexOf(low); i >= 0; i = lowText.indexOf(low, i + low.length)) {
+          const put = function (r, which, pos) { const n = nodes.findLast(function (x) { return which === "setStart" ? x.at <= pos : x.at < pos; }); r[which](n.node, pos - n.at); };
+          const r = document.createRange(); put(r, "setStart", i); put(r, "setEnd", i + low.length); found.push(r);
+        }
+      }
+      return found;
+    }
+    function findNext() {
+      const all = findAll(el("findText").value);
+      if (!all.length) { sayTo("findSay", "Not found"); return false; }
+      let i = spot ? all.findIndex(function (r) { return r.compareBoundaryPoints(Range.START_TO_START, spot) > 0; }) : 0;
+      if (i < 0) i = 0;
+      getSelection().removeAllRanges(); getSelection().addRange(all[i]); spot = all[i].cloneRange();
+      const where = all[i].getBoundingClientRect(); scrollBy({ top: where.top - innerHeight / 2 });
+      sayTo("findSay", (i + 1) + " of " + all.length); return true;
+    }
+    el("findBtn").addEventListener("click", function () { const was = !el("findBar").classList.contains("hidden"); hideBars(); if (!was) { el("findBar").classList.remove("hidden"); el("findText").focus(); } });
+    el("findClose").addEventListener("click", function () { hideBars(); });
+    el("findBar").addEventListener("submit", function (e) { e.preventDefault(); findNext(); });
+    function putWords(words) { if (words) document.execCommand("insertText", false, words); else document.execCommand("delete"); }
+    el("swapOne").addEventListener("click", function () {
+      const want = el("findText").value;
+      if (want && spot && spot.toString().toLowerCase() === want.toLowerCase()) { backToSpot(); putWords(el("swapText").value); }
+      findNext();
+    });
+    el("swapAll").addEventListener("click", async function () {
+      const all = findAll(el("findText").value), words = el("swapText").value;
+      if (!all.length) { sayTo("findSay", "Not found"); return; }
+      if (all.length > 2000) { sayTo("findSay", "That's " + all.length + " places, too many at once (2,000 is the most)."); return; }
+      await keepCopy("before Replace all");
+      paper.focus({ preventScroll: true });
+      for (const r of all.reverse()) { getSelection().removeAllRanges(); getSelection().addRange(r); putWords(words); }   // from the end, so earlier places don't shift
+      sayTo("findSay", "Changed " + all.length + ". The old version is in Earlier copies.");
+    });
+
+    // 🔢 counting
+    function textOf(root) {   // plain text with line breaks and list marks
+      const lines = [];
+      (function walk(node, depth) {
+        for (const b of node.children) {
+          if (b.nodeName === "UL" || b.nodeName === "OL") {
+            [...b.children].forEach(function (li, i) {
+              const own = li.cloneNode(true); for (const inner of own.querySelectorAll("ul,ol")) inner.remove(); for (const br of own.querySelectorAll("br")) br.replaceWith(" ");
+              lines.push("  ".repeat(depth) + (b.nodeName === "OL" ? (i + 1) + ". " : "• ") + own.textContent.trim()); walk(li, depth + 1);
+            });
+          } else if (/^(P|H1|H2|H3|BLOCKQUOTE)$/.test(b.nodeName)) { const own = b.cloneNode(true); for (const br of own.querySelectorAll("br")) br.replaceWith("\n"); lines.push(own.textContent.replace(/\n$/, "")); }
+        }
+      })(root, 0);
+      return lines.join("\n");
+    }
+    const countWords = function (text) { return (text.replace(/•/g, " ").match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu) || []).length; };
+    let countTimer = 0;
+    function countSoon() { clearTimeout(countTimer); countTimer = setTimeout(function () { const n = countWords(paper.textContent.length > 0 ? textOf(paper) : ""); sayTo("count", n + (n === 1 ? " word" : " words") + (n > 150 ? " · about " + Math.round(n / 200) + " min to read" : "")); }, 500); }
+
+    // =====================================================================
+    // 🔊 READ ALOUD: the words you selected, or everything from your cursor's paragraph
+    // =====================================================================
+    let reading = 0;
+    function stopReading() {
+      reading++; if ("speechSynthesis" in window) speechSynthesis.cancel();
+      for (const b of paper.querySelectorAll(".reading")) b.removeAttribute("class");
+      el("readBtn").textContent = "🔊 Read aloud";
+    }
+    if (!("speechSynthesis" in window)) el("readBtn").classList.add("hidden");
+    el("readBtn").addEventListener("click", function () {
+      if (el("readBtn").textContent.startsWith("⏹")) { stopReading(); return; }
+      noteSpot(); const picked = spot && !spot.collapsed ? spot.toString().trim() : "";
+      const jobs = [];   // small pieces, because some browsers stop in the middle of long ones
+      const add = function (text, block) { for (const piece of text.match(/[^.!?\n]{1,220}(?:[.!?]+|\s|$)|\S{1,220}/g) || []) if (piece.trim()) jobs.push({ text: piece.trim(), block: block }); };
+      if (picked) add(picked, null);
+      else for (const b of paper.querySelectorAll("p,h1,h2,h3,blockquote,li")) { const own = b.cloneNode(true); for (const x of own.querySelectorAll("ul,ol")) x.remove(); add(own.textContent, b); }
+      const at = nodeAtSpot(), startBlock = !picked && at && at.closest("p,h1,h2,h3,blockquote,li");
+      const from = startBlock ? Math.max(0, jobs.findIndex(function (j) { return j.block === startBlock; })) : 0;
+      stopReading(); if (!jobs.length) return;
+      const me = reading; el("readBtn").textContent = "⏹ Stop reading";
+      (function next(i) {
+        if (me !== reading) return;
+        for (const b of paper.querySelectorAll(".reading")) b.removeAttribute("class");
+        if (i >= jobs.length) { stopReading(); return; }
+        if (jobs[i].block) jobs[i].block.classList.add("reading");
+        const say = new SpeechSynthesisUtterance(jobs[i].text); say.rate = 0.95;
+        say.onend = function () { next(i + 1); }; say.onerror = function () { if (me === reading) stopReading(); };
+        speechSynthesis.speak(say);
+      })(from);
+    });
+
+    // =====================================================================
+    // 💾 FILES: a .docx is really a zip with a few small text files in it, so we can make one ourselves
+    // =====================================================================
+    function download(name, type, data) {
+      const a = make("a"); a.href = URL.createObjectURL(new Blob([data], { type: type })); a.download = name; document.body.append(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+    }
+    const fileName = function () { return (el("title").value.trim() || "My doc").replace(/[\\/:*?"<>|\p{C}]/gu, " ").replace(/^\.+/, "").trim().slice(0, 80) || "My doc"; };
+    const xml = function (text) { return text.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
+
+    const CRC = Array.from({ length: 256 }, function (_, n) { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+    function crc32(bytes) { let c = 0xFFFFFFFF; for (const b of bytes) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+    function zip(files) {
+      const parts = [], list = []; let at = 0;
+      const num = function (n, size) { return Array.from({ length: size }, function (_, i) { return (n >>> (8 * i)) & 255; }); };
+      for (const [name, text] of files) {
+        const n = new TextEncoder().encode(name), d = new TextEncoder().encode(text);
+        const about = [...num(20, 2), ...num(0x800, 2), ...num(0, 2), ...num(0, 2), ...num(0x21, 2), ...num(crc32(d), 4), ...num(d.length, 4), ...num(d.length, 4), ...num(n.length, 2), ...num(0, 2)];
+        parts.push(Uint8Array.from([0x50, 0x4B, 3, 4, ...about]), n, d);
+        list.push(Uint8Array.from([0x50, 0x4B, 1, 2, ...num(20, 2), ...about, ...num(0, 2), ...num(0, 2), ...num(0, 2), ...num(0, 4), ...num(at, 4)]), n);
+        at += 30 + n.length + d.length;
+      }
+      const size = list.reduce(function (s, p) { return s + p.length; }, 0);
+      return new Blob([...parts, ...list, Uint8Array.from([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...num(files.length, 2), ...num(files.length, 2), ...num(size, 4), ...num(at, 4), 0, 0])]);
+    }
+    function makeDocx(root) {
+      const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+      const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', links = [], numbers = [];
+      function runs(node, look) {
+        let out = "";
+        for (const n of node.childNodes) {
+          if (n.nodeType === 3) {
+            const p = (look.a ? '<w:rStyle w:val="Hyperlink"/>' : "") + (look.b ? "<w:b/>" : "") + (look.i ? "<w:i/>" : "") + (look.s ? "<w:strike/>" : "") + (look.color ? '<w:color w:val="' + look.color.slice(1) + '"/>' : "") + (look.u ? '<w:u w:val="single"/>' : "") + (look.mark ? '<w:shd w:val="clear" w:color="auto" w:fill="' + look.mark.slice(1) + '"/>' : "");
+            out += "<w:r>" + (p ? "<w:rPr>" + p + "</w:rPr>" : "") + '<w:t xml:space="preserve">' + xml(n.data) + "</w:t></w:r>";
+          } else if (n.nodeName === "BR") { if (n.nextSibling) out += "<w:r><w:br/></w:r>"; }   // the last one only holds an empty line open
+          else if (n.nodeName === "UL" || n.nodeName === "OL") continue;
+          else {
+            const next = Object.assign({}, look), tag = n.localName;
+            if ("bius".includes(tag) && tag.length === 1) next[tag] = true;
+            if (hex(n.style.color)) next.color = hex(n.style.color);
+            if (hex(n.style.backgroundColor)) next.mark = hex(n.style.backgroundColor);
+            if (tag === "a") { links.push(n.href); next.a = true; out += '<w:hyperlink r:id="link' + links.length + '">' + runs(n, next) + "</w:hyperlink>"; } else out += runs(n, next);
+          }
+        }
+        return out;
+      }
+      const STYLE = { H1: "Heading1", H2: "Heading2", H3: "Heading3", BLOCKQUOTE: "Quote" };
+      let body = "";
+      function para(node, extra) { body += "<w:p><w:pPr>" + (STYLE[node.nodeName] ? '<w:pStyle w:val="' + STYLE[node.nodeName] + '"/>' : "") + (extra || "") + (node.style.textAlign ? '<w:jc w:val="' + node.style.textAlign + '"/>' : "") + "</w:pPr>" + runs(node, {}) + "</w:p>"; }
+      function list(node, depth) {
+        numbers.push(node.nodeName === "OL" ? 2 : 1); const id = numbers.length;   // every list gets its own number, so each one starts at 1
+        for (const li of node.children) { para(li, '<w:numPr><w:ilvl w:val="' + Math.min(depth, 8) + '"/><w:numId w:val="' + id + '"/></w:numPr>'); for (const inner of li.children) if (inner.nodeName === "UL" || inner.nodeName === "OL") list(inner, depth + 1); }
+      }
+      for (const b of root.children) { if (b.nodeName === "UL" || b.nodeName === "OL") list(b, 0); else para(b); }
+      const levels = function (dots) { return Array.from({ length: 9 }, function (_, i) { return '<w:lvl w:ilvl="' + i + '"><w:start w:val="1"/><w:numFmt w:val="' + (dots ? "bullet" : "decimal") + '"/><w:lvlText w:val="' + (dots ? "•" : "%" + (i + 1) + ".") + '"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="' + 720 * (i + 1) + '" w:hanging="360"/></w:pPr></w:lvl>'; }).join(""); };
+      const style = function (id, name, p, r, base) { return '<w:style w:type="paragraph" w:styleId="' + id + '"' + (base ? "" : ' w:default="1"') + '><w:name w:val="' + name + '"/>' + (base ? '<w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' : "") + "<w:qFormat/><w:pPr>" + p + "</w:pPr><w:rPr>" + r + "</w:rPr></w:style>"; };
+      const heading = function (n, size) { return style("Heading" + n, "heading " + n, '<w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="' + (n - 1) + '"/>', '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:b/><w:sz w:val="' + size + '"/>', true); };
+      const T = "application/vnd.openxmlformats-officedocument.wordprocessingml.", R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/", PK = "http://schemas.openxmlformats.org/package/2006/";
+      return zip([
+        ["[Content_Types].xml", HEAD + '<Types xmlns="' + PK + 'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="' + T + 'document.main+xml"/><Override PartName="/word/styles.xml" ContentType="' + T + 'styles+xml"/><Override PartName="/word/numbering.xml" ContentType="' + T + 'numbering+xml"/></Types>'],
+        ["_rels/.rels", HEAD + '<Relationships xmlns="' + PK + 'relationships"><Relationship Id="r1" Type="' + R + 'officeDocument" Target="word/document.xml"/></Relationships>'],
+        ["word/_rels/document.xml.rels", HEAD + '<Relationships xmlns="' + PK + 'relationships"><Relationship Id="s1" Type="' + R + 'styles" Target="styles.xml"/><Relationship Id="n1" Type="' + R + 'numbering" Target="numbering.xml"/>' + links.map(function (u, i) { return '<Relationship Id="link' + (i + 1) + '" Type="' + R + 'hyperlink" Target="' + xml(u) + '" TargetMode="External"/>'; }).join("") + "</Relationships>"],
+        ["word/styles.xml", HEAD + "<w:styles " + W + ">" + style("Normal", "Normal", '<w:spacing w:after="140" w:line="288" w:lineRule="auto"/>', '<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/><w:sz w:val="24"/>') + heading(1, 48) + heading(2, 36) + heading(3, 28) + style("Quote", "Quote", '<w:ind w:left="480"/>', "<w:i/>", true) + '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="1F5FBF"/><w:u w:val="single"/></w:rPr></w:style></w:styles>'],
+        ["word/numbering.xml", HEAD + "<w:numbering " + W + '><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>' + levels(true) + '</w:abstractNum><w:abstractNum w:abstractNumId="2"><w:multiLevelType w:val="hybridMultilevel"/>' + levels(false) + "</w:abstractNum>" + numbers.map(function (kind, i) { return '<w:num w:numId="' + (i + 1) + '"><w:abstractNumId w:val="' + kind + '"/>' + (kind === 2 ? Array.from({ length: 9 }, function (_, k) { return '<w:lvlOverride w:ilvl="' + k + '"><w:startOverride w:val="1"/></w:lvlOverride>'; }).join("") : "") + "</w:num>"; }).join("") + "</w:numbering>"],
+        ["word/document.xml", HEAD + "<w:document " + W + "><w:body>" + body + '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>']
+      ]);
+    }
+    function makeHtmlFile(root) {
+      return '<!DOCTYPE html>\n<html lang="en">\n<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + xml(fileName()) + '</title><style>body{max-width:44em;margin:2em auto;padding:0 1em;font:17px/1.6 Georgia,serif;color:#1d1640}h1,h2,h3{font-family:system-ui,sans-serif;line-height:1.25}p,h1,h2,h3,li,blockquote{white-space:pre-wrap}blockquote{border-left:4px solid #ffb43d;margin-left:0;padding-left:14px;font-style:italic}</style></head>\n<body>\n' + root.innerHTML + "\n</body>\n</html>\n";
+    }
+    el("exportSel").addEventListener("change", function () {
+      const kind = el("exportSel").value; el("exportSel").value = "";
+      const root = clean(paper.innerHTML), name = fileName();
+      if (kind === "docx") download(name + ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", makeDocx(root));
+      else if (kind === "html") download(name + ".html", "text/html", makeHtmlFile(root));
+      else if (kind === "txt") download(name + ".txt", "text/plain;charset=utf-8", textOf(root));
+    });
+    el("printBtn").addEventListener("click", function () { stopReading(); const old = document.title; document.title = fileName(); window.print(); document.title = old; });
+
+    // =====================================================================
+    // 🎬 START: open the doc you had last time, and rescue words from a sudden goodbye
+    // =====================================================================
+    (async function start() {
+      document.execCommand("defaultParagraphSeparator", false, "p");
+      showDoc(freshDoc());
+      if (!(await openDb())) { sayTo("saved", "⚠️ This browser won't save docs here. Use “Save as a file”.", "trouble"); return; }
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});   // "please don't clear my docs"
+      if (dirty) return;   // you were already typing
+      try {
+        const lastId = localStorage.getItem("amEasyDocsOpen"), draft = JSON.parse(localStorage.getItem(DRAFT) || "null");
+        let d = lastId ? await getDoc(lastId) : null;
+        if (draft && typeof draft.html === "string" && typeof draft.id === "string") {
+          const kept = await getDoc(draft.id);
+          if (!kept || (kept.rev === draft.rev && !kept.binned)) {
+            d = Object.assign(kept || freshDoc(), { id: draft.id, title: String(draft.title || "").slice(0, 120), html: cleanHtml(draft.html), rev: (kept ? kept.rev : 0) + 1, changed: Date.now() });
+            await putDoc(d);
+          }
+          localStorage.removeItem(DRAFT);
+        }
+        if (!d || d.binned) d = (await allDocs()).filter(function (x) { return !x.binned; }).sort(function (a, b) { return b.changed - a.changed; })[0];
+        if (d && !dirty) showDoc(d);
+      } catch (e) { /* start with an empty page */ }
+    })();
+  </script>
+</body>
+</html>
