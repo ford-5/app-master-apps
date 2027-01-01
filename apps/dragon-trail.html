@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dragon Trail</title>
+  <meta name="description" content="One big adventure with your pet dragon: five lands, each with a dungeon, a troll bridge, a tower climb and a boss card battle.">
+  <meta name="theme-color" content="#0f0b2e">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .top { justify-content: space-between; }
+    .pal { display: flex; align-items: center; gap: 10px; }
+    .pal canvas { width: 72px; height: 72px; }
+    .land { border-left: 8px solid var(--c); }
+    .land.locked { opacity: 0.55; }
+    .land h2 { margin: 0; font-size: 1.15rem; }
+    .stops { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .stop { font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 14px; padding: 8px 4px; cursor: pointer; min-height: 84px; }
+    .stop b { display: block; font-size: 1.7rem; line-height: 1.2; }
+    .stop small { display: block; font-weight: 700; font-size: 0.8rem; }
+    .stop.next { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold); }
+    .stop:disabled { cursor: default; opacity: 0.5; }
+    .crown { font-size: 1.5rem; letter-spacing: 4px; }
+    #stage { width: 100%; max-width: calc(64vh * 1.444); min-width: min(100%, 340px); margin: 0 auto; height: auto; display: block; border-radius: 16px; touch-action: none; background: #2d2350; }
+    .pad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; justify-content: center; margin-top: 10px; }
+    .pad button, .climb button { height: 54px; font-size: 1.4rem; border: 0; border-radius: 14px; background: var(--purple); color: #fff; touch-action: none; }
+    .climb { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; margin-top: 10px; }
+    .speech { background: var(--bg); border: 2px solid var(--line); border-radius: 16px; padding: 12px 16px; font-size: 1.15rem; font-weight: 700; margin: 8px 0; }
+    .answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .answers .btn { border-radius: 14px; min-height: 52px; }
+    .planks { display: flex; gap: 4px; justify-content: center; align-items: flex-end; min-height: 50px; }
+    .planks span { flex: 0 1 52px; height: 14px; border-radius: 4px; background: #8a5a32; text-align: center; line-height: 0; }
+    .planks span.on { background: #e0a85c; }
+    .planks i { font-style: normal; font-size: 1.9rem; position: relative; top: -14px; }
+    .boss { text-align: center; }
+    .boss .face { font-size: 4rem; line-height: 1.1; }
+    .hp { height: 14px; border-radius: 7px; background: var(--line); overflow: hidden; max-width: 420px; margin: 6px auto; }
+    .hp div { height: 100%; background: var(--pink); transition: width 0.3s; }
+    .lanes, .hand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+    .hand { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+    .mon { font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 14px; padding: 6px 4px; min-height: 96px; text-align: center; cursor: pointer; }
+    .mon b { display: block; font-size: 1.7rem; line-height: 1.2; }
+    .mon small { display: block; font-size: 0.8rem; font-weight: 700; }
+    .mon.pick, .mon.can { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold); }
+    .mon.aim { border-color: var(--pink); }
+    .mon.cant { opacity: 0.45; }
+    .shop .btn { border-radius: 14px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="../icons/icon.svg" alt="">
+    <a class="brand" href="../index.html">App Master <span>Apps</span></a>
+    <a class="btn ghost small home" href="../index.html">🏠 All apps</a>
+  </header>
+  <main>
+    <section id="mapView">
+      <h1>🐲 Dragon Trail</h1>
+      <p class="lead">The Star Crown broke into five pieces! Travel through five lands with your dragon and win them all back.</p>
+      <div class="card row top">
+        <div class="pal"><canvas id="pal" width="144" height="144"></canvas><div><strong id="palName"></strong><div class="hint" id="palText"></div></div></div>
+        <div><div class="crown" id="crown"></div><strong id="purse"></strong></div>
+      </div>
+      <p id="news" class="good" role="status"></p>
+      <div id="lands"></div>
+      <section class="card shop">
+        <h2 class="section-title">🏕️ Camp shop</h2>
+        <p class="hint">Spend the coins you find. What you buy lasts for the whole trail.</p>
+        <div class="row" id="shop"></div>
+      </section>
+      <section class="card">
+        <h2 class="section-title">How to play</h2>
+        <p>🚪 <strong>Dungeon:</strong> reach the door. Arrow keys, buttons or swipes. Dodge spikes and fireballs.</p>
+        <p>🌉 <strong>Troll bridge:</strong> pick the right answer to each riddle.</p>
+        <p>🗼 <strong>Tower:</strong> left, right and jump. You can jump again in the air. Stay above the rising goo.</p>
+        <p>👹 <strong>Boss:</strong> play monsters into your three spots. 🔥 beats 🌿, 🌿 beats 💧, 💧 beats 🔥.</p>
+        <p>🐲 <strong>Your dragon</strong> helps in every stop. Press the dragon button, or F.</p>
+        <button class="btn ghost small" id="reset">Start the trail again</button>
+        <span id="sure" class="hidden">Lose all your progress? <button class="btn small" id="resetYes">Yes, start again</button> <button class="btn ghost small" id="resetNo">No</button></span>
+      </section>
+    </section>
+
+    <section id="playView" class="hidden">
+      <div class="row top"><h1 id="stopTitle"></h1><button class="btn ghost small" id="leave">🗺️ Back to map</button></div>
+      <div class="row top card"><strong id="hearts"></strong><span id="info"></span><button class="btn gold small" id="help"></button></div>
+      <div id="canvasBox"><canvas id="stage" width="780" height="540"></canvas>
+        <div class="pad" id="pad"><span></span><button data-d="up" aria-label="Up">⬆️</button><span></span><button data-d="left" aria-label="Left">⬅️</button><button data-d="down" aria-label="Down">⬇️</button><button data-d="right" aria-label="Right">➡️</button></div>
+        <div class="climb" id="climb"><button data-k="left" aria-label="Left">⬅️</button><button data-k="right" aria-label="Right">➡️</button><button data-k="jump">⬆️ Jump</button></div>
+      </div>
+      <div id="panel" class="card"></div>
+      <p id="msg" class="hint" role="status"></p>
+    </section>
+
+    <section id="endView" class="hidden card boss">
+      <div class="face" id="endFace"></div><h1 id="endTitle"></h1><p id="endText"></p>
+      <div class="lanes hidden" id="prizes"></div>
+      <div class="row" style="justify-content:center"><button class="btn gold" id="again"></button><button class="btn ghost" id="toMap">🗺️ Map</button></div>
+    </section>
+  </main>
+  <footer>Dragon Trail · your adventure is saved in this browser</footer>
+
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+    const rnd = function (n) { return Math.floor(Math.random() * n); };
+    function shuffle(list) { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+    function make(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+
+    // ---------- the five lands: colors, twist and boss ----------
+    const LANDS = [
+      { name: "Sunny Meadow", icon: "🌻", c: "#58b368", wall: "#3d7a45", floor: "#a9d98b", twist: "A gentle start.", boss: { face: "🧌", name: "Grumbleguts", el: "leaf" } },
+      { name: "Frosty Caves", icon: "❄️", c: "#4aa8d8", wall: "#3f6f9e", floor: "#bfe3f5", twist: "Ice! You slide until you reach plain floor.", boss: { face: "🦑", name: "Frost Kraken", el: "water" } },
+      { name: "Whispering Jungle", icon: "🌴", c: "#2c9a6f", wall: "#1f5c41", floor: "#7fc28a", twist: "The door is locked. Find the key first.", boss: { face: "🦍", name: "King Vinefist", el: "leaf" } },
+      { name: "Ember Volcano", icon: "🌋", c: "#e2603a", wall: "#6e2b22", floor: "#c98a6a", twist: "Lava pools and lots of fireballs.", boss: { face: "👹", name: "Ashfang", el: "fire" } },
+      { name: "Sky Castle", icon: "🏰", c: "#9b6bdf", wall: "#4b3b8a", floor: "#c3b5ee", twist: "Dark halls. Find the key with a small light.", boss: { face: "🦅", name: "The Storm Queen", el: "water" } }
+    ];
+    const STOPS = [{ id: "dungeon", icon: "🚪", name: "Dungeon" }, { id: "bridge", icon: "🌉", name: "Troll bridge" }, { id: "tower", icon: "🗼", name: "Tower" }, { id: "boss", icon: "👹", name: "Boss" }];
+    const CARDS = {
+      imp: { face: "😈", name: "Fire Imp", el: "fire", cost: 1, atk: 2, hp: 2 }, newt: { face: "🦎", name: "Ember Newt", el: "fire", cost: 2, atk: 3, hp: 3 }, golem: { face: "🌋", name: "Lava Golem", el: "fire", cost: 4, atk: 4, hp: 8 },
+      frog: { face: "🐸", name: "Puddle Frog", el: "water", cost: 1, atk: 1, hp: 4 }, crab: { face: "🦀", name: "Snap Crab", el: "water", cost: 2, atk: 2, hp: 5 }, shark: { face: "🦈", name: "Reef Shark", el: "water", cost: 3, atk: 5, hp: 4 },
+      sprout: { face: "🌱", name: "Sprout", el: "leaf", cost: 1, atk: 1, hp: 3, grow: true }, wolf: { face: "🐺", name: "Thorn Wolf", el: "leaf", cost: 2, atk: 3, hp: 3 }, ent: { face: "🌳", name: "Old Treant", el: "leaf", cost: 4, atk: 3, hp: 10 },
+      knight: { face: "🤺", name: "Knight", el: "none", cost: 3, atk: 4, hp: 5 }, unicorn: { face: "🦄", name: "Unicorn", el: "none", cost: 3, atk: 2, hp: 5, heal: true }, potion: { face: "🧪", name: "Potion", el: "none", cost: 1, drink: 6 }
+    };
+    const ICON = { fire: "🔥 ", water: "💧 ", leaf: "🌿 ", none: "" }, BEATS = { fire: "leaf", leaf: "water", water: "fire" };
+    const RIDDLES = [
+      ["What has keys but can't open locks?", "A piano"], ["What has hands but can't clap?", "A clock"], ["What gets wetter the more it dries?", "A towel"], ["What has a neck but no head?", "A bottle"],
+      ["What can you catch but not throw?", "A cold"], ["What must be broken before you use it?", "An egg"], ["What goes up but never comes down?", "Your age"], ["What has one eye but can't see?", "A needle"],
+      ["What is full of holes but still holds water?", "A sponge"], ["What runs but never walks?", "A river"], ["What travels the world but stays in a corner?", "A stamp"], ["What has many teeth but can't bite?", "A comb"],
+      ["What gets bigger the more you take away?", "A hole"], ["The more there is, the less you see. What is it?", "Darkness"], ["What has a head and a tail but no body?", "A coin"], ["What is yours, but others use it more?", "Your name"],
+      ["Which building has the most stories?", "A library"], ["What has words but never speaks?", "A book"], ["I'm tall when I'm young and short when I'm old. What am I?", "A candle"], ["What has a thumb and four fingers but isn't alive?", "A glove"],
+      ["What fills a room but takes up no space?", "Light"], ["What follows you all day but leaves at night?", "Your shadow"], ["What has cities but no houses, and rivers but no water?", "A map"], ["What can you break without touching it?", "A promise"],
+      ["What has ears but can't hear?", "Corn"], ["What gets sharper the more you use it?", "Your brain"], ["What goes through towns and hills but never moves?", "A road"], ["What is light as a feather, but nobody can hold it for long?", "Your breath"],
+      ["What has a bed but never sleeps?", "A riverbed"], ["What kind of coat goes on wet?", "A coat of paint"], ["What has a ring but no finger?", "A telephone"], ["What comes down but never goes up?", "Rain"]
+    ];
+
+    // ---------- saving ----------
+    const KEY = "amDragonTrail";
+    function fresh() { return { v: 1, stars: {}, coins: 0, heart: 0, breath: 0, shield: 0, deck: ["imp", "newt", "frog", "crab", "sprout", "wolf", "knight", "potion"] }; }
+    function load() {
+      try {
+        const s = JSON.parse(localStorage.getItem(KEY) || "null");
+        if (s && s.v === 1 && s.stars && Array.isArray(s.deck) && s.deck.length && s.deck.every(function (c) { return Object.hasOwn(CARDS, c); })) return Object.assign(fresh(), s);
+      } catch (e) { /* new adventure */ }
+      return fresh();
+    }
+    let save = load();
+    function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* storage is full or off */ } }
+    // your dragon comes from the Pet Dragon app, if you have one there. Only its name and color are read.
+    const pal = { name: "Sparky", color: "#4caf50", mine: false };
+    try { const p = JSON.parse(localStorage.getItem("amPetDragon") || "null"); if (p && p.v === 1 && !p.egg) { pal.name = String(p.name || "Sparky").slice(0, 20); if (/^#[0-9a-f]{6}$/i.test(p.color)) pal.color = p.color; pal.mine = true; } } catch (e) { /* use Sparky */ }
+
+    function drawPal(g, x, y, size) {
+      const k = size / 100; g.save(); g.translate(x, y); g.scale(k, k); g.lineWidth = 4; g.strokeStyle = "rgba(20,10,40,0.55)"; g.fillStyle = pal.color;
+      const shape = function (path, fill) { g.beginPath(); path(); g.fillStyle = fill || pal.color; g.fill(); g.stroke(); };
+      for (const s of [-1, 1]) shape(function () { g.moveTo(s * 18, 8); g.quadraticCurveTo(s * 52, -34, s * 50, 12); g.quadraticCurveTo(s * 36, 6, s * 18, 24); g.closePath(); });
+      shape(function () { g.ellipse(0, 22, 25, 22, 0, 0, Math.PI * 2); }); shape(function () { g.ellipse(0, 27, 15, 13, 0, 0, Math.PI * 2); }, "#f8e7b9");
+      for (const s of [-1, 1]) shape(function () { g.moveTo(s * 10, -28); g.lineTo(s * 19, -46); g.lineTo(s * 23, -24); g.closePath(); }, "#f3e6c4");
+      shape(function () { g.ellipse(0, -10, 29, 23, 0, 0, Math.PI * 2); });
+      g.fillStyle = "#fff"; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 11, -14, 7, 0, 7); g.fill(); } g.fillStyle = "#1d1640"; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 11, -13, 3.5, 0, 7); g.fill(); }
+      g.beginPath(); g.arc(0, -4, 7, 0.3, Math.PI - 0.3); g.stroke(); g.restore();
+    }
+
+    // ---------- the map ----------
+    const starKey = function (l, s) { return l + "-" + s; };
+    function isOpen(l, s) { if (l === 0 && s === 0) return true; return s > 0 ? save.stars[starKey(l, s - 1)] > 0 : save.stars[starKey(l - 1, 3)] > 0; }
+    const SHOP = [{ id: "heart", icon: "❤️", name: "Extra heart", max: 3, cost: 15 }, { id: "breath", icon: "🔥", name: "More dragon help", max: 3, cost: 12 }, { id: "shield", icon: "🛡️", name: "Shield (blocks one hit a stop)", max: 1, cost: 30 }];
+    const price = function (item) { return item.cost * (save[item.id] + 1); };
+    function show(view) { for (const v of ["mapView", "playView", "endView"]) el(v).classList.toggle("hidden", v !== view); window.scrollTo(0, 0); }
+    function drawMap() {
+      const g = el("pal").getContext("2d"); g.clearRect(0, 0, 144, 144); drawPal(g, 72, 74, 130);
+      el("palName").textContent = pal.name; el("palText").textContent = pal.mine ? "Your own pet dragon is coming with you!" : "Raise a dragon in Pet Dragon and it will join you here.";
+      el("purse").textContent = "🪙 " + save.coins + " · 🃏 " + save.deck.length + " cards";
+      el("crown").textContent = LANDS.map(function (l, i) { return save.stars[starKey(i, 3)] ? "💎" : "▫️"; }).join("");
+      const box = el("lands"); box.textContent = ""; let foundNext = false;
+      LANDS.forEach(function (land, l) {
+        const card = make("section", "card land" + (isOpen(l, 0) ? "" : " locked")); card.style.setProperty("--c", land.c);
+        card.append(make("h2", "", land.icon + " " + land.name), make("div", "hint", land.twist));
+        const row = make("div", "stops");
+        STOPS.forEach(function (stop, s) {
+          const open = isOpen(l, s), stars = save.stars[starKey(l, s)] || 0, b = make("button", "stop");
+          b.append(make("b", "", open ? (s === 3 ? land.boss.face : stop.icon) : "🔒"), make("small", "", stop.name), make("small", "", stars ? "⭐".repeat(stars) : " "));
+          b.disabled = !open; if (open && !stars && !foundNext) { b.classList.add("next"); foundNext = true; }
+          b.addEventListener("click", function () { begin(l, s); }); row.append(b);
+        });
+        card.append(row); box.append(card);
+      });
+      const shop = el("shop"); shop.textContent = "";
+      for (const item of SHOP) {
+        const full = save[item.id] >= item.max, b = make("button", "btn small", item.icon + " " + item.name + (full ? " ✅" : " · 🪙 " + price(item)));
+        b.disabled = full || save.coins < price(item); if (b.disabled) b.classList.add("ghost");
+        b.addEventListener("click", function () { save.coins -= price(item); save[item.id]++; store(); drawMap(); }); shop.append(b);
+      }
+    }
+
+    // ---------- things every stop shares ----------
+    let at = null, hearts = 0, maxHearts = 3, shield = 0, breath = 0, found = 0, mode = "", raf = 0, last = 0, clock = 0, safeUntil = 0, paused = false;
+    function say(t) { el("msg").textContent = t; }
+    function hud(info) {
+      el("hearts").textContent = mode === "boss" ? "" : "❤️".repeat(Math.max(0, hearts)) + "🖤".repeat(Math.max(0, maxHearts - hearts)) + (shield ? " 🛡️" : "");
+      if (info !== undefined) el("info").textContent = info;
+      el("help").textContent = "🐲 " + pal.name + " helps (" + breath + ")"; el("help").disabled = breath < 1;
+    }
+    function begin(l, s) {
+      cancelAnimationFrame(raf); at = { l: l, s: s }; maxHearts = hearts = 3 + save.heart; shield = save.shield; breath = 2 + save.breath; found = 0; clock = 0; last = 0; safeUntil = 0; paused = false; mode = STOPS[s].id;
+      el("news").textContent = ""; el("stopTitle").textContent = (s === 3 ? LANDS[l].boss.face + " " + LANDS[l].boss.name : STOPS[s].icon + " " + LANDS[l].name);
+      const canvas = mode === "dungeon" || mode === "tower";
+      el("canvasBox").classList.toggle("hidden", !canvas); el("panel").classList.toggle("hidden", canvas); el("pad").classList.toggle("hidden", mode !== "dungeon"); el("climb").classList.toggle("hidden", mode !== "tower");
+      say(""); show("playView"); ({ dungeon: startDungeon, bridge: startBridge, tower: startTower, boss: startBoss })[mode]();
+      if (canvas) raf = requestAnimationFrame(frame);
+    }
+    function frame(now) {
+      if (mode !== "dungeon" && mode !== "tower") return;
+      const dt = last ? Math.min((now - last) / 1000, 0.04) : 0; last = now;
+      if (!paused) { clock += dt; if (mode === "dungeon") stepDungeon(dt); else stepTower(dt); }
+      if (mode === "dungeon") drawDungeon(); else if (mode === "tower") drawTower();
+      if (paused && mode) { pen.fillStyle = "rgba(15,11,46,0.6)"; pen.fillRect(0, 0, 780, 540); pen.fillStyle = "#fff"; pen.font = "bold 40px sans-serif"; pen.textAlign = "center"; pen.fillText("Paused. Press P or tap.", 390, 270); }
+      if (mode) raf = requestAnimationFrame(frame);
+    }
+    function hurt() {
+      if (clock < safeUntil) return false;
+      safeUntil = clock + 1.3; if (shield) { shield = 0; say("🛡️ Your shield blocked it!"); } else hearts--;
+      hud(); if (hearts <= 0) finish(false); return true;
+    }
+    function finish(won) {
+      const m = mode; mode = ""; cancelAnimationFrame(raf); save.coins += found;
+      const first = won && !save.stars[starKey(at.l, at.s)], stars = !won ? 0 : m === "boss" ? (battle.hp > battle.max * 0.6 ? 3 : battle.hp > battle.max * 0.3 ? 2 : 1) : hearts >= maxHearts ? 3 : hearts > 1 ? 2 : 1;
+      if (won) { save.coins += 3 + stars; save.stars[starKey(at.l, at.s)] = Math.max(stars, save.stars[starKey(at.l, at.s)] || 0); }
+      store();
+      const allDone = won && at.l === 4 && at.s === 3;
+      el("endFace").textContent = allDone ? "👑" : won ? "🎉" : "💤"; el("endTitle").textContent = allDone ? "The Star Crown is whole!" : won ? "You did it! " + "⭐".repeat(stars) : "Time for a rest";
+      el("endText").textContent = allDone ? "You and " + pal.name + " finished the whole trail. Go back for any stars you missed!" : (won ? (m === "boss" ? "You won a piece of the Star Crown! " : "") + "You found " + (found + 3 + stars) + " coins." : "You keep the " + found + " coins you found. " + pal.name + " believes in you!");
+      el("prizes").classList.add("hidden"); el("prizes").textContent = "";
+      if (first && m === "boss" && !allDone) offerPrizes();
+      el("again").textContent = won ? (allDone ? "🔁 Play it again" : "▶ Next stop") : "🔁 Try again";
+      el("again").onclick = function () { if (!won || allDone) begin(at.l, at.s); else if (at.s < 3) begin(at.l, at.s + 1); else begin(at.l + 1, 0); };
+      show("endView");
+    }
+    function offerPrizes() {
+      const box = el("prizes"); box.classList.remove("hidden"); el("endText").textContent += " Pick a new card for your deck:";
+      for (const id of shuffle(["golem", "shark", "ent", "unicorn", "knight", "crab", "wolf", "newt"]).slice(0, 3)) {
+        const b = cardButton(id); b.addEventListener("click", function () { if (box.dataset.done) return; box.dataset.done = "1"; save.deck.push(id); store(); b.classList.add("pick"); for (const o of box.children) if (o !== b) o.classList.add("cant"); el("endText").textContent = CARDS[id].name + " joins your deck!"; }); box.append(b);
+      }
+      delete box.dataset.done;
+    }
+    const pen = el("stage").getContext("2d");
+    function emoji(t, x, y, size) { pen.fillStyle = "#000"; pen.font = size + "px 'Apple Color Emoji','Segoe UI Emoji',sans-serif"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillText(t, x, y + 2); }
+
+    // ---------- 🚪 the dungeon ----------
+    const GW = 13, GH = 9, CELL = 60, DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    let d = null;   // d.grid: 0 floor, 1 wall, 2 door, 3 ice, 4 lava
+    function startDungeon() { d = { room: 1, rooms: 3 + Math.floor(at.l / 2) }; newRoom(); }
+    // where you end up if you step that way: on ice you keep going. lavaStops is used to plan a safe path.
+    function slide(x, y, dir) {
+      const [dx, dy] = DIRS[dir], path = [];
+      for (;;) {
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH || d.grid[ny][nx] === 1) break;
+        if (d.grid[ny][nx] === 2 && d.key) break;
+        x = nx; y = ny; path.push([x, y]); if (d.grid[y][x] !== 3) break;
+      }
+      return path;
+    }
+    function canGo(from, to) {
+      const seen = new Set([from.x + "," + from.y]), queue = [[from.x, from.y]];
+      while (queue.length) {
+        const [x, y] = queue.shift();
+        for (const dir in DIRS) {
+          const path = slide(x, y, dir); if (!path.length || path.some(function (p) { return d.grid[p[1]][p[0]] === 4; })) continue;
+          if (path.some(function (p) { return p[0] === to.x && p[1] === to.y; })) return true;
+          const end = path[path.length - 1], k = end.join(); if (!seen.has(k)) { seen.add(k); queue.push(end); }
+        }
+      }
+      return false;
+    }
+    function newRoom() {
+      const l = at.l, hard = l * 2 + d.room;
+      for (let tries = 0; tries < 400; tries++) {
+        d.grid = []; for (let y = 0; y < GH; y++) { d.grid.push([]); for (let x = 0; x < GW; x++) d.grid[y].push(!x || !y || x === GW - 1 || y === GH - 1 ? 1 : 0); }
+        d.hero = { x: 1, y: 1 + rnd(GH - 2) }; d.door = { x: GW - 1, y: 1 + rnd(GH - 2) }; d.grid[d.door.y][d.door.x] = 2; d.key = null;
+        const spots = []; for (let y = 1; y < GH - 1; y++) for (let x = 2; x < GW - 2; x++) spots.push([x, y]);
+        const s = shuffle(spots), take = function (n) { return s.splice(0, n); };
+        for (const [x, y] of take(Math.min(7 + hard, 16))) d.grid[y][x] = 1;
+        if (l === 1) for (const [x, y] of take(24)) d.grid[y][x] = 3;
+        if (l >= 3) for (const [x, y] of take(l === 3 ? 8 : 4)) d.grid[y][x] = 4;
+        const free = s.filter(function (p) { return Math.abs(p[0] - d.hero.x) + Math.abs(p[1] - d.hero.y) > 2; });
+        const key = l === 2 || l === 4 ? free.pop() : null;
+        if (key) { const k = { x: key[0], y: key[1] }; if (!canGo(d.hero, k) || !canGo(k, d.door)) continue; d.key = k; } else if (!canGo(d.hero, d.door)) continue;
+        d.spikes = free.splice(0, Math.min(3 + hard, 11)).map(function (p) { return { x: p[0], y: p[1], phase: Math.random() * 2 }; });
+        d.gold = free.splice(0, 4).map(function (p) { return { x: p[0], y: p[1] }; });
+        d.fires = free.splice(0, Math.min(Math.ceil(hard / 2), l === 3 ? 6 : 4)).map(function (p) { const a = Math.random() < 0.5, w = Math.random() < 0.5 ? 1 : -1; return { x: p[0], y: p[1], dx: a ? w : 0, dy: a ? 0 : w, v: Math.min(2 + hard * 0.25, 4.6) }; });
+        break;
+      }
+      safeUntil = clock + 0.8; dungeonHud();
+    }
+    function dungeonHud() { hud("Room " + d.room + " of " + d.rooms + " · 🪙 " + found + (d.key ? " · find the 🗝️" : "")); }
+    function walk(dir) {
+      if (mode !== "dungeon" || paused) return;
+      for (const [x, y] of slide(d.hero.x, d.hero.y, dir)) {
+        d.hero.x = x; d.hero.y = y;
+        const c = d.gold.findIndex(function (g) { return g.x === x && g.y === y; }); if (c >= 0) { d.gold.splice(c, 1); found++; }
+        if (d.key && d.key.x === x && d.key.y === y) { d.key = null; say("🗝️ You got the key! The door is open."); }
+        if (d.grid[y][x] === 2) { if (d.room >= d.rooms) { finish(true); return; } d.room++; newRoom(); return; }
+      }
+      dungeonHud();
+    }
+    const spikeUp = function (s) { return (clock + s.phase) % 2 < 0.9; };
+    function stepDungeon(dt) {
+      for (const f of d.fires) {
+        const nx = f.x + f.dx * f.v * dt, ny = f.y + f.dy * f.v * dt, cx = Math.round(nx + f.dx * 0.45), cy = Math.round(ny + f.dy * 0.45);
+        if (cx <= 0 || cy <= 0 || cx >= GW - 1 || cy >= GH - 1 || d.grid[cy][cx] === 1) { f.dx = -f.dx; f.dy = -f.dy; } else { f.x = nx; f.y = ny; }
+      }
+      const h = d.hero;
+      if (d.grid[h.y][h.x] === 4 || d.spikes.some(function (s) { return s.x === h.x && s.y === h.y && spikeUp(s); }) || d.fires.some(function (f) { return Math.abs(f.x - h.x) < 0.6 && Math.abs(f.y - h.y) < 0.6; })) hurt();
+    }
+    function drawDungeon() {
+      const land = LANDS[at.l], mid = function (v) { return v * CELL + 30; };
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+        const v = d.grid[y][x]; pen.fillStyle = v === 1 ? land.wall : v === 3 ? "#eafaff" : v === 4 ? "#ff5a1f" : land.floor; pen.fillRect(x * CELL, y * CELL, CELL, CELL);
+        if (v === 1) { pen.fillStyle = "rgba(255,255,255,0.12)"; pen.fillRect(x * CELL + 4, y * CELL + 4, CELL - 8, 8); } else if ((x + y) % 2) { pen.fillStyle = "rgba(0,0,0,0.05)"; pen.fillRect(x * CELL, y * CELL, CELL, CELL); }
+        if (v === 3) { pen.strokeStyle = "#8fd0ee"; pen.lineWidth = 3; pen.beginPath(); pen.moveTo(x * CELL + 14, y * CELL + 40); pen.lineTo(x * CELL + 40, y * CELL + 14); pen.stroke(); }
+        if (v === 4) { pen.fillStyle = "#ffc53d"; pen.beginPath(); pen.arc(mid(x) + Math.sin(clock * 2 + x) * 10, mid(y), 7, 0, 7); pen.fill(); }
+      }
+      emoji(d.key ? "🔒" : "🚪", mid(d.door.x), mid(d.door.y), 44); if (d.key) emoji("🗝️", mid(d.key.x), mid(d.key.y), 36);
+      for (const s of d.spikes) { const up = spikeUp(s); pen.fillStyle = up ? "#c0265c" : "rgba(40,20,60,0.45)"; for (let i = 0; i < 3; i++) { const bx = s.x * CELL + 9 + i * 14; pen.beginPath(); pen.moveTo(bx, s.y * CELL + 48); pen.lineTo(bx + 7, s.y * CELL + (up ? 14 : 42)); pen.lineTo(bx + 14, s.y * CELL + 48); pen.fill(); } }
+      for (const g of d.gold) emoji("🪙", mid(g.x), mid(g.y), 32); for (const f of d.fires) emoji("🔥", mid(f.x), mid(f.y), 38);
+      if (!(clock < safeUntil && Math.floor(clock * 10) % 2)) emoji("🧙", mid(d.hero.x), mid(d.hero.y), 42);
+      drawPal(pen, mid(d.hero.x) - 26, mid(d.hero.y) + 14, 34);
+      if (at.l === 4) { const g = pen.createRadialGradient(mid(d.hero.x), mid(d.hero.y), 110, mid(d.hero.x), mid(d.hero.y), 260); g.addColorStop(0, "rgba(10,5,30,0)"); g.addColorStop(1, "rgba(10,5,30,0.86)"); pen.fillStyle = g; pen.fillRect(0, 0, 780, 540); }
+    }
+
+    // ---------- 🌉 the troll bridge ----------
+    let b = null;
+    function startBridge() { b = { step: 0, need: 4 + at.l, list: shuffle(RIDDLES), now: null, out: [] }; ask(); }
+    function ask() { const r = b.list.pop(); b.now = r; b.out = []; b.choices = shuffle([r[1]].concat(shuffle(RIDDLES.filter(function (q) { return q !== r; })).slice(0, 3).map(function (q) { return q[1]; }))); drawBridge(); }
+    function drawBridge() {
+      const p = el("panel"); p.textContent = ""; const planks = make("div", "planks");
+      for (let i = 0; i < b.need; i++) { const s = make("span", i < b.step ? "on" : ""); if (i === b.step) s.append(make("i", "", "🧙")); planks.append(s); }
+      planks.append(make("i", "", "🧌")); const ans = make("div", "answers");
+      for (const c of b.choices) { const x = make("button", "btn", c); x.disabled = b.out.includes(c); if (x.disabled) x.classList.add("ghost"); x.addEventListener("click", function () { answer(c); }); ans.append(x); }
+      p.append(planks, make("div", "speech", "🧌 " + b.now[0]), ans); hud("Plank " + (b.step + 1) + " of " + b.need);
+    }
+    function answer(c) {
+      if (mode !== "bridge") return;
+      if (c === b.now[1]) { b.step++; found++; say("✅ Hmph. Right! You found a coin on the plank."); if (b.step >= b.need) { finish(true); return; } ask(); }
+      else { b.out.push(c); safeUntil = 0; say("❌ Ho ho! Not that one."); hurt(); if (mode === "bridge") drawBridge(); }
+    }
+
+    // ---------- 🗼 the tower ----------
+    let t = null; const held = { left: false, right: false };
+    function startTower() {
+      const l = at.l, goal = 1300 + l * 300; t = { goal: goal, x: 390, y: 0, vx: 0, vy: 0, jumps: 0, cam: 0, goo: -260, pads: [{ x: 390, y: 0, w: 780, move: 0 }], gold: [] }; held.left = held.right = false;
+      let x = 390; for (let y = 95; y < goal; y += 88 + rnd(18)) { const w = 165 - l * 13; x = Math.max(w / 2 + 10, Math.min(770 - w / 2, x + (Math.random() < 0.5 ? -1 : 1) * (90 + rnd(130)))); const pad = { x: x, y: y, w: w, home: x, move: l > 0 && x > w / 2 + 50 && x < 730 - w / 2 && Math.random() < 0.1 + l * 0.08 ? 45 : 0, phase: Math.random() * 6 }; t.pads.push(pad); if (Math.random() < 0.3) t.gold.push({ pad: pad }); }
+      t.pads.push({ x: 390, y: goal, w: 260, home: 390, move: 0, top: true }); say("Arrow keys or A and D to move. Space, W or up to jump. Jump again in the air!"); hud("Climb!");
+    }
+    function jump() { if (mode !== "tower" || paused || t.jumps >= 2) return; t.vy = t.jumps ? 590 : 660; t.jumps++; }
+    function stepTower(dt) {   // y goes UP here
+      for (const p of t.pads) if (p.move) { const nx = p.home + Math.sin(clock * 1.3 + p.phase) * p.move; if (t.on === p) t.x += nx - p.x; p.x = nx; }
+      t.vx = (held.right ? 300 : 0) - (held.left ? 300 : 0); t.x = Math.max(18, Math.min(762, t.x + t.vx * dt));
+      const was = t.y; t.vy -= 1500 * dt; t.y += t.vy * dt; t.on = null;
+      if (t.vy <= 0) for (const p of t.pads) if (was >= p.y - 0.01 && t.y <= p.y && Math.abs(t.x - p.x) < p.w / 2 + 12) { t.y = p.y; t.vy = 0; t.jumps = 0; t.on = p; break; }
+      if (!t.on && t.jumps === 0 && t.vy < -120) t.jumps = 1;   // walking off an edge uses up the first jump
+      t.gold = t.gold.filter(function (c) { const hit = Math.abs(c.pad.x - t.x) < 34 && Math.abs(c.pad.y + 30 - (t.y + 20)) < 42; if (hit) found++; return !hit; });
+      if (clock > 3) t.goo += (26 + at.l * 7) * dt; t.goo = Math.max(t.goo, t.y - 620);
+      if (t.y < t.goo + 8) { hurt(); if (mode !== "tower") return; const safe = t.pads.find(function (p) { return p.y > t.goo + 130; }) || t.pads[t.pads.length - 1]; t.x = safe.x; t.y = safe.y; t.vy = 0; t.jumps = 0; }
+      if (t.on && t.on.top) { finish(true); return; }
+      t.cam += (t.y - 170 - t.cam) * Math.min(1, dt * 6); hud("🏁 " + Math.min(99, Math.round(Math.max(0, t.y) / t.goal * 100)) + "% · 🪙 " + found);
+    }
+    function drawTower() {
+      const land = LANDS[at.l], Y = function (y) { return 540 - (y - t.cam); };
+      pen.fillStyle = land.floor; pen.fillRect(0, 0, 780, 540); pen.fillStyle = "rgba(255,255,255,0.25)";
+      for (let i = -1; i < 8; i++) { const y = ((t.cam * 0.4) % 90) + i * 90; for (let x = (i & 1) * 65 - 65; x < 780; x += 130) pen.fillRect(x + 4, y, 122, 40); }
+      for (const p of t.pads) { const y = Y(p.y); if (y < -30 || y > 570) continue; pen.fillStyle = p.top ? "#ffb43d" : p.move ? "#7b3fc4" : land.wall; pen.beginPath(); pen.roundRect(p.x - p.w / 2, y, p.w, 20, 8); pen.fill(); if (p.top) emoji("👑", p.x + 70, y - 24, 42); }
+      for (const c of t.gold) emoji("🪙", c.pad.x, Y(c.pad.y + 30), 30);
+      if (!(clock < safeUntil && Math.floor(clock * 10) % 2)) emoji("🧙", t.x, Y(t.y + 22), 44); drawPal(pen, t.x - 34, Y(t.y + 46), 36);
+      const gy = Y(t.goo); if (gy < 560) { pen.fillStyle = at.l === 3 ? "#ff5a1f" : at.l === 1 ? "#2f80c9" : "#8c3fd1"; pen.beginPath(); pen.moveTo(0, 560); for (let x = 0; x <= 780; x += 20) pen.lineTo(x, gy + Math.sin(x / 40 + clock * 3) * 7); pen.lineTo(780, 560); pen.fill(); }
+    }
+
+    // ---------- 👹 the boss battle ----------
+    let battle = null;
+    function startBoss() {
+      const l = at.l; battle = { max: 18 + save.heart * 3, hp: 18 + save.heart * 3, foeMax: 20 + l * 9, foe: 20 + l * 9, el: LANDS[l].boss.el, turn: 1, energy: 2, lanes: [null, null, null], draw: shuffle(save.deck), used: [], hand: [], pick: -1, plan: null };
+      for (let i = 0; i < 4; i++) drawCard(); planFoe(); say("Tap a card, then tap one of your three spots."); drawBattle();
+    }
+    function drawCard() { if (battle.hand.length >= 6) return; if (!battle.draw.length) { battle.draw = shuffle(battle.used); battle.used = []; } if (battle.draw.length) battle.hand.push(battle.draw.pop()); }
+    function planFoe() { const hit = 3 + at.l + Math.floor(battle.turn / 4), all = battle.turn % 3 === 0; battle.plan = all ? { all: true, n: Math.ceil(hit / 2) } : { lane: rnd(3), n: hit }; }
+    function cardButton(id, mon) { const c = CARDS[id], x = make("button", "mon"); x.append(make("b", "", c.face), make("small", "", ICON[c.el] + c.name), make("small", "", c.drink ? "❤️ heals " + c.drink : "⚔️" + (mon ? mon.atk : c.atk) + " ❤️" + (mon ? mon.hp : c.hp)), make("small", "", mon ? "" : "⚡" + c.cost + (c.grow ? " · grows" : c.heal ? " · heals you" : ""))); return x; }
+    function playCard(i, lane) {
+      const id = battle.hand[i], c = CARDS[id]; if (!c || c.cost > battle.energy) return false;
+      if (c.drink) { battle.hp = Math.min(battle.max, battle.hp + c.drink); battle.used.push(id); } else { if (battle.lanes[lane] || !(lane >= 0)) return false; battle.lanes[lane] = { id: id, atk: c.atk, hp: c.hp }; }
+      battle.energy -= c.cost; battle.hand.splice(i, 1); battle.pick = -1; return true;
+    }
+    function foeHit(lane, n) { const m = battle.lanes[lane]; if (!m) { battle.hp -= n; return; } const e = CARDS[m.id].el; if (BEATS[battle.el] === e) n = Math.ceil(n * 1.5); m.hp -= n; if (m.hp <= 0) { battle.used.push(m.id); battle.lanes[lane] = null; } }
+    function endTurn() {   // your monsters hit first, then the boss does what it planned
+      let dealt = 0;
+      for (const m of battle.lanes) { if (!m) continue; const c = CARDS[m.id]; if (c.grow) m.atk++; if (c.heal) battle.hp = Math.min(battle.max, battle.hp + 2); let n = m.atk; if (BEATS[c.el] === battle.el) n = n * 2; else if (BEATS[battle.el] === c.el) n = Math.ceil(n / 2); dealt += n; }
+      battle.foe -= dealt; if (battle.foe <= 0) { finish(true); return; }
+      const p = battle.plan; if (p.all) { for (let i = 0; i < 3; i++) if (battle.lanes[i]) foeHit(i, p.n); battle.hp -= p.n; } else foeHit(p.lane, p.n);
+      if (battle.hp <= 0) { finish(false); return; }
+      battle.turn++; battle.energy = Math.min(1 + battle.turn, 5); drawCard(); drawCard(); battle.pick = -1; planFoe(); say("Your monsters hit for " + dealt + ". Your turn again!"); drawBattle();
+    }
+    function drawBattle() {
+      const p = el("panel"), foe = LANDS[at.l].boss; p.textContent = ""; const top = make("div", "boss");
+      const bar = function (v, m) { const o = make("div", "hp"), i = make("div"); i.style.width = Math.max(0, v / m * 100) + "%"; o.append(i); return o; };
+      top.append(make("div", "face", foe.face), make("strong", "", ICON[foe.el] + foe.name + " ❤️ " + battle.foe), bar(battle.foe, battle.foeMax), make("div", "bad", battle.plan.all ? "Next: a big roar! " + battle.plan.n + " to everyone" : "Next: " + battle.plan.n + " to spot " + (battle.plan.lane + 1)));
+      const lanes = make("div", "lanes");
+      battle.lanes.forEach(function (m, i) { const x = m ? cardButton(m.id, m) : make("button", "mon", "Spot " + (i + 1)); if (!m && battle.pick >= 0) x.classList.add("can"); if (battle.plan.all || battle.plan.lane === i) x.classList.add("aim"); x.addEventListener("click", function () { if (battle.pick < 0) { say(m ? "This one fights when you end your turn." : "Pick a card from your hand first."); return; } if (playCard(battle.pick, i)) drawBattle(); }); lanes.append(x); });
+      const hand = make("div", "hand");
+      battle.hand.forEach(function (id, i) { const c = CARDS[id], x = cardButton(id); if (c.cost > battle.energy) x.classList.add("cant"); if (battle.pick === i) x.classList.add("pick"); x.addEventListener("click", function () { if (c.cost > battle.energy) { say("You need ⚡" + c.cost + " for " + c.name + "."); return; } if (c.drink) { playCard(i); say("🧪 Yum! You feel better."); } else { battle.pick = battle.pick === i ? -1 : i; say(battle.pick < 0 ? "" : "Now tap an empty spot."); } drawBattle(); }); hand.append(x); });
+      const go = make("button", "btn gold", "⚔️ End turn: everyone fights"); go.addEventListener("click", endTurn);
+      p.append(top, lanes, make("strong", "", "You ❤️ " + battle.hp + " of " + battle.max), bar(battle.hp, battle.max), hand, go); hud("⚡ " + battle.energy + " energy");
+    }
+
+    // ---------- 🐲 your dragon helps ----------
+    function help() {
+      if (!mode || paused || breath < 1) return;
+      if (mode === "dungeon") { const near = function (o) { return Math.hypot(o.x - d.hero.x, o.y - d.hero.y) > 3.2; }; d.spikes = d.spikes.filter(near); d.fires = d.fires.filter(near); for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) if (d.grid[y][x] === 4 && !near({ x: x, y: y })) d.grid[y][x] = 0; say("🐲 WHOOSH! " + pal.name + " clears the traps near you."); }
+      if (mode === "bridge") { const wrong = shuffle(b.choices.filter(function (c) { return c !== b.now[1] && !b.out.includes(c); })).slice(0, 2); if (!wrong.length) return; b.out = b.out.concat(wrong); say("🐲 " + pal.name + " shakes its head at " + wrong.join(" and ") + "."); }
+      if (mode === "tower") { t.vy = 980; t.jumps = 1; say("🐲 " + pal.name + " carries you up!"); }
+      if (mode === "boss") { battle.foe -= 6; say("🐲 " + pal.name + " breathes fire for 6!"); }
+      breath--; if (mode === "boss" && battle.foe <= 0) { finish(true); return; } if (mode === "bridge") drawBridge(); else if (mode === "boss") drawBattle(); else hud();
+    }
+
+    // ---------- controls ----------
+    const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
+    document.addEventListener("keydown", function (e) {
+      if (!mode || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, dir = KEYS[k];
+      if (k === "f") { if (!e.repeat) help(); return; } if (k === "p" && (mode === "dungeon" || mode === "tower")) { paused = !paused; return; }
+      if (mode === "dungeon" && dir) { e.preventDefault(); walk(dir); }
+      if (mode === "tower" && (dir || k === " ")) { e.preventDefault(); if (dir === "left" || dir === "right") held[dir] = true; else if (!e.repeat && dir !== "down") jump(); }
+    });
+    document.addEventListener("keyup", function (e) { const dir = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (dir === "left" || dir === "right") held[dir] = false; });
+    for (const x of document.querySelectorAll("#pad button")) x.addEventListener("pointerdown", function (e) { e.preventDefault(); walk(x.dataset.d); });
+    for (const x of document.querySelectorAll("#climb button")) { const k = x.dataset.k; x.addEventListener("pointerdown", function (e) { e.preventDefault(); if (k === "jump") jump(); else held[k] = true; }); for (const ev of ["pointerup", "pointerleave", "pointercancel"]) x.addEventListener(ev, function () { if (k !== "jump") held[k] = false; }); }
+    let swipe = null;
+    el("stage").addEventListener("pointerdown", function (e) { swipe = [e.clientX, e.clientY]; if (paused) { paused = false; swipe = null; } });
+    el("stage").addEventListener("pointerup", function (e) { if (!swipe) return; const dx = e.clientX - swipe[0], dy = e.clientY - swipe[1]; swipe = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) { if (mode === "tower") jump(); return; } if (mode === "dungeon") walk(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up")); });
+    document.addEventListener("visibilitychange", function () { if (document.hidden && (mode === "dungeon" || mode === "tower")) { paused = true; held.left = held.right = false; } });
+    function toMap() { if (mode) { save.coins += found; store(); } mode = ""; cancelAnimationFrame(raf); drawMap(); show("mapView"); }
+    el("help").addEventListener("click", function () { help(); el("help").blur(); }); el("leave").addEventListener("click", toMap); el("toMap").addEventListener("click", toMap);
+    el("reset").addEventListener("click", function () { el("sure").classList.remove("hidden"); }); el("resetNo").addEventListener("click", function () { el("sure").classList.add("hidden"); });
+    el("resetYes").addEventListener("click", function () { save = fresh(); store(); el("sure").classList.add("hidden"); drawMap(); window.scrollTo(0, 0); });
+    drawMap();
+  </script>
+</body>
+</html>

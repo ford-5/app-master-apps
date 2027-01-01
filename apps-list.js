@@ -60,5 +60,6 @@ const APPS = [
   [46, "🖌️", "Mini Painter", "✅ Now in Print Forge: under the 3D model → 🖌️ Paint it: tap a part", "pf", "https://ford-5.github.io/print-forge/"],
   [47, "🧑‍💻", "Code Kit", "Ready-made code to copy, explained, with a live preview and a bug detective", "code", "apps/code-kit.html"],
   [48, "💪", "Workout Planner", "Your age, your gear, your minutes: a full week of moves with a timer and smart tips", "home", "apps/workout-planner.html"],
-  [49, "👑", "Sky Crowns", "Rule the floating isles: place crews, roll dice and beat 1 to 3 computer captains", "arcade", "apps/sky-crowns.html"]
+  [49, "👑", "Sky Crowns", "Rule the floating isles: place crews, roll dice and beat 1 to 3 computer captains", "arcade", "apps/sky-crowns.html"],
+  [50, "🐲", "Dragon Trail", "One big adventure with your pet dragon: dungeons, troll bridges, towers and boss card battles in five lands", "arcade", "apps/dragon-trail.html"]
 ];
