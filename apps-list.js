@@ -62,7 +62,7 @@ const APPS = [
   [48, "💪", "Workout Planner", "Your age, your gear, your minutes: a full week of moves with a timer and smart tips", "home", "apps/workout-planner.html"],
   [49, "👑", "Sky Crowns", "Rule the floating isles: place crews, roll dice and beat 1 to 3 computer captains", "arcade", "apps/sky-crowns.html"],
   [50, "🐲", "Dragon Trail", "One big adventure with your pet dragon: dungeons, troll bridges, towers and boss card battles in five lands", "arcade", "apps/dragon-trail.html"],
-  [52, "🕵️", "Secret Code Machine", "Turn a message into a picture code, and print a paper wheel so a friend can crack it", "arcade", "apps/secret-code.html"],
   [51, "📄", "Easy Docs", "A calm place to write: headings, links, lists, earlier copies, read aloud, printing and Word files", "home", "apps/easy-docs.html"],
+  [52, "🕵️", "Secret Code Machine", "Turn a message into a picture code, and print a paper wheel so a friend can crack it", "arcade", "apps/secret-code.html"],
   [53, "📡", "Device Link", "Link your devices with a code: make one beep, and send words and photos straight across", "home", "apps/device-link.html"]
 ];
